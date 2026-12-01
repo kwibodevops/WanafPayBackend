@@ -7,7 +7,7 @@ servers:
 paths:
   /v1/markets:
     get:
-      operationId: listMarkets
+      operationId: listMarketsa
       summary: List supported markets
       responses:
         '200':
@@ -331,6 +331,334 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CustomerOnboardingEvent'
+  /v1/admin/risk/limits/{countryCode}:
+    parameters:
+    - name: countryCode
+      in: path
+      required: true
+      schema:
+        type: string
+        enum:
+        - TZ
+        - AE
+    post:
+      operationId: createTransactionLimitVersion
+      summary: Admin publishes a new limit version
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '201':
+          description: Successful request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionLimitPolicy'
+        '401':
+          description: Staff authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Staff access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Risk review state conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-WanafPay-Risk
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionLimitRequest'
+  /v1/admin/customers/{customerId}/risk/assessment:
+    parameters:
+    - name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      operationId: assessCustomerRisk
+      summary: "Staff previews the customer\u2019s transaction eligibility"
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Successful request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerRiskAssessment'
+        '401':
+          description: Staff authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Staff access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Risk review state conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-WanafPay-Risk
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRiskAssessmentRequest'
+  /v1/admin/customers/{customerId}/risk/reviews:
+    parameters:
+    - name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      operationId: listCustomerRiskReviews
+      summary: Staff lists customer risk reviews
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Successful request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerRiskReviewList'
+        '401':
+          description: Staff authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Staff access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      operationId: openCustomerRiskReview
+      summary: Staff opens a customer risk review
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '201':
+          description: Successful request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerRiskReview'
+        '401':
+          description: Staff authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Staff access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Risk review state conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-WanafPay-Risk
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRiskReviewRequest'
+  /v1/admin/customers/{customerId}/risk/reviews/{reviewId}/decision:
+    parameters:
+    - name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: reviewId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      operationId: decideCustomerRiskReview
+      summary: An independent admin decides the review
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Successful request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerRiskReview'
+        '401':
+          description: Staff authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Staff access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Risk review state conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-WanafPay-Risk
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRiskDecisionRequest'
 components:
   responses:
     InternalError:
@@ -523,3 +851,229 @@ components:
         updatedAt:
           type: string
           format: date-time
+    TransactionLimitRequest:
+      type: object
+      properties:
+        operation:
+          type: string
+          enum:
+          - DOMESTIC_TRANSFER
+          - CROSS_BORDER_TRANSFER
+          - CASH_OUT
+          - MERCHANT_PAYMENT
+        maxAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        reviewFromMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+      required:
+      - operation
+      - maxAmountMinor
+    TransactionLimitPolicy:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        countryCode:
+          type: string
+          enum:
+          - TZ
+          - AE
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        operation:
+          type: string
+          enum:
+          - DOMESTIC_TRANSFER
+          - CROSS_BORDER_TRANSFER
+          - CASH_OUT
+          - MERCHANT_PAYMENT
+        maxAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        reviewFromMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - version
+      - countryCode
+      - currencyCode
+      - operation
+      - maxAmountMinor
+      - reviewFromMinor
+      - createdBy
+      - createdAt
+    CustomerRiskAssessmentRequest:
+      type: object
+      properties:
+        operation:
+          type: string
+          enum:
+          - DOMESTIC_TRANSFER
+          - CROSS_BORDER_TRANSFER
+          - CASH_OUT
+          - MERCHANT_PAYMENT
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+      required:
+      - operation
+      - currencyCode
+      - amountMinor
+    CustomerRiskAssessment:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        countryCode:
+          type: string
+          enum:
+          - TZ
+          - AE
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        tier:
+          type: string
+          enum:
+          - UNVERIFIED
+          - PHONE_VERIFIED
+          - KYC_APPROVED
+          - WALLET_VERIFIED
+        operation:
+          type: string
+          enum:
+          - DOMESTIC_TRANSFER
+          - CROSS_BORDER_TRANSFER
+          - CASH_OUT
+          - MERCHANT_PAYMENT
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        policyVersion:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        maxAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        decision:
+          type: string
+          enum:
+          - ALLOW
+          - REVIEW
+          - BLOCK
+        reasonCode:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]{2,39}$
+      required:
+      - customerId
+      - countryCode
+      - currencyCode
+      - tier
+      - operation
+      - amountMinor
+      - policyVersion
+      - maxAmountMinor
+      - decision
+      - reasonCode
+    CustomerRiskReviewRequest:
+      type: object
+      properties:
+        reasonCode:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]{2,39}$
+      required:
+      - reasonCode
+    CustomerRiskDecisionRequest:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum:
+          - CLEARED
+          - RESTRICTED
+        reasonCode:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]{2,39}$
+      required:
+      - outcome
+      - reasonCode
+    CustomerRiskReview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        reasonCode:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]{2,39}$
+        status:
+          type: string
+          enum:
+          - OPEN
+          - CLEARED
+          - RESTRICTED
+        openedBy:
+          type: string
+        openedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: string
+          nullable: true
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+        decisionCode:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]{2,39}$
+          nullable: true
+      required:
+      - id
+      - customerId
+      - reasonCode
+      - status
+      - openedBy
+      - openedAt
+      - decidedBy
+      - decidedAt
+      - decisionCode
+    CustomerRiskReviewList:
+      type: array
+      items:
+        $ref: '#/components/schemas/CustomerRiskReview'
