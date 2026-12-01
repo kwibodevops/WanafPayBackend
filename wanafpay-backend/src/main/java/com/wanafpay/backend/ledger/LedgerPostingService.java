@@ -30,6 +30,13 @@ public class LedgerPostingService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Journal postSimulatedConfirmation(Confirmation event, String actor) {
         validate(event);
+        UUID secondCustomer = event.recipientCustomerId() == null ? event.customerId() : event.recipientCustomerId();
+        // Reserve, release and posting all lock the onboarding row before touching the wallet.
+        jdbc.sql("""
+                SELECT customer_id FROM customer_onboarding
+                WHERE customer_id IN (:first, :second) ORDER BY customer_id FOR UPDATE
+                """).param("first", event.customerId()).param("second", secondCustomer)
+                .query(UUID.class).list();
         Wallet wallet = activeWallet(event.customerId());
         Wallet recipient = event.recipientCustomerId() == null ? null : activeWallet(event.recipientCustomerId());
         if (recipient != null && (!wallet.partnerCode().equals(recipient.partnerCode())
@@ -61,7 +68,9 @@ public class LedgerPostingService {
                     WHERE mode = 'SIMULATED' AND partner_code = :partner AND partner_event_reference = :event
                     """).param("partner", wallet.partnerCode()).param("event", event.partnerEventReference())
                     .query(LedgerPostingService::mapHeader).single();
-            if (existing.movement() != event.movement() || existing.amountMinor() != event.amountMinor()
+            UUID priorHold = jdbc.sql("SELECT id FROM ledger.wallet_holds WHERE consumed_journal_id = :id")
+                    .param("id", existing.id()).query(UUID.class).optional().orElse(null);
+            if (!Objects.equals(priorHold, event.holdId()) || existing.movement() != event.movement() || existing.amountMinor() != event.amountMinor()
                     || !existing.walletReference().equals(wallet.reference())
                     || !Objects.equals(existing.recipientWalletReference(), recipientReference)) {
                 throw problem(HttpStatus.CONFLICT, "PARTNER_EVENT_CONFLICT",
@@ -89,6 +98,18 @@ public class LedgerPostingService {
         }
 
         UUID id = inserted.get();
+        if (event.holdId() != null) {
+            int consumed = jdbc.sql("""
+                    UPDATE ledger.wallet_holds
+                    SET status = 'CONSUMED', closed_at = clock_timestamp(), consumed_journal_id = :journal
+                    WHERE id = :hold AND wallet_reference = :wallet AND amount_minor = :amount AND status = 'ACTIVE'
+                    """).param("journal", id).param("hold", event.holdId()).param("wallet", wallet.reference())
+                    .param("amount", event.amountMinor()).update();
+            if (consumed != 1) {
+                throw problem(HttpStatus.CONFLICT, "HOLD_CONFIRMATION_MISMATCH",
+                        "No matching active hold exists for this debit confirmation.");
+            }
+        }
         jdbc.sql("""
                 INSERT INTO ledger.entries
                     (journal_id, account_id, mode, partner_code, currency_code, side, amount_minor)
@@ -162,6 +183,7 @@ public class LedgerPostingService {
     private static void validate(Confirmation event) {
         if (event.customerId() == null || event.movement() == null || event.amountMinor() == null
                 || event.amountMinor() <= 0 || event.partnerEventReference() == null
+                || (event.movement() == Movement.TOP_UP && event.holdId() != null)
                 || !event.partnerEventReference().matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
                 || (event.recipientCustomerId() != null) != (event.movement() == Movement.DOMESTIC_TRANSFER)) {
             throw problem(HttpStatus.BAD_REQUEST, "INVALID_LEDGER_EVENT",
@@ -179,7 +201,7 @@ public class LedgerPostingService {
     public enum Movement { TOP_UP, CASH_OUT, DOMESTIC_TRANSFER }
 
     public record Confirmation(UUID customerId, UUID recipientCustomerId, Movement movement,
-            String partnerEventReference, Long amountMinor) {}
+            String partnerEventReference, Long amountMinor, UUID holdId) {}
 
     public record Header(UUID id, String mode, String partnerCode, String currencyCode,
             String partnerEventReference, Movement movement, UUID walletReference,
