@@ -94,6 +94,14 @@ public class SecurityConfiguration {
             PathPatternRequestMatcher.withDefaults().matcher(
                     HttpMethod.POST, "/v1/admin/ledger/simulate/confirmed-events");
 
+    private static final String WALLET_PATH = "/v1/admin/customers/{customerId}/wallet";
+    private static final RequestMatcher[] WALLET_SIMULATION_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, WALLET_PATH + "/pockets"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, WALLET_PATH + "/pockets/{pocketId}/moves"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, WALLET_PATH + "/holds"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, WALLET_PATH + "/holds/{holdId}/release")
+    };
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -111,7 +119,8 @@ public class SecurityConfiguration {
                         .ignoringRequestMatchers(ONBOARDING_POSTS)
                         .ignoringRequestMatchers(RISK_REVIEWER_POSTS)
                         .ignoringRequestMatchers(RISK_ADMIN_POSTS)
-                        .ignoringRequestMatchers(LEDGER_SIMULATION_POST))
+                        .ignoringRequestMatchers(LEDGER_SIMULATION_POST)
+                        .ignoringRequestMatchers(WALLET_SIMULATION_POSTS))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -124,6 +133,9 @@ public class SecurityConfiguration {
                         .requestMatchers(ONBOARDING_POSTS).hasRole("ADMIN")
                         .requestMatchers(RISK_ADMIN_POSTS).hasRole("ADMIN")
                         .requestMatchers(LEDGER_SIMULATION_POST).hasRole("ADMIN")
+                        .requestMatchers(WALLET_SIMULATION_POSTS).hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, WALLET_PATH + "/balance", WALLET_PATH + "/pockets",
+                                WALLET_PATH + "/history").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/v1/admin/ledger/journals/{journalId}").hasRole("ADMIN")
                         .requestMatchers(RISK_REVIEWER_POSTS).hasAnyRole("ADMIN", "OPERATOR")
                         .requestMatchers(HttpMethod.GET, CUSTOMER_RISK_PATH + "/reviews")
