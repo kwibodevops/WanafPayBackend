@@ -63,10 +63,112 @@ paths:
                 code: MARKET_NOT_FOUND
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/customers/auth/register:
+    post:
+      summary: Request a customer registration code
+      operationId: customerRegistration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRegistration'
+      responses:
+        '202':
+          description: Request accepted. A code is sent if the account is eligible and
+            within limits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerChallenge'
+        '400':
+          $ref: '#/components/responses/CustomerAuthBadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/CustomerAuthUnavailable'
+  /v1/customers/auth/register/verify:
+    post:
+      summary: Verify the phone and create the customer PIN
+      operationId: verifyCustomerRegistration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerVerification'
+      responses:
+        '201':
+          description: Phone verified and PIN set. KYC is a separate step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifiedCustomer'
+        '400':
+          $ref: '#/components/responses/CustomerAuthBadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/CustomerAuthUnavailable'
+  /v1/customers/auth/recovery:
+    post:
+      summary: Request a customer PIN recovery code
+      operationId: customerRecovery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRecovery'
+      responses:
+        '202':
+          description: Request accepted. A code is sent if the account is eligible and
+            within limits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerChallenge'
+        '400':
+          $ref: '#/components/responses/CustomerAuthBadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/CustomerAuthUnavailable'
+  /v1/customers/auth/recovery/verify:
+    post:
+      summary: Verify the recovery code and replace the PIN
+      operationId: verifyCustomerRecovery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerVerification'
+      responses:
+        '204':
+          description: PIN replaced
+        '400':
+          $ref: '#/components/responses/CustomerAuthBadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/CustomerAuthUnavailable'
 components:
   responses:
     InternalError:
       description: The server could not complete the request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    CustomerAuthBadRequest:
+      description: Invalid input or an invalid, expired or consumed OTP
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    CustomerAuthUnavailable:
+      description: Customer verification configuration is unavailable
       content:
         application/problem+json:
           schema:
@@ -101,3 +203,69 @@ components:
           type: string
         code:
           type: string
+    CustomerRegistration:
+      type: object
+      required:
+      - phone
+      - countryCode
+      properties:
+        phone: &id001
+          type: string
+          pattern: ^[+][1-9][0-9]{7,14}$
+          example: '+255700000001'
+        countryCode:
+          type: string
+          pattern: ^[A-Za-z]{2}$
+          example: TZ
+    CustomerRecovery:
+      type: object
+      required:
+      - phone
+      properties:
+        phone: *id001
+    CustomerVerification:
+      type: object
+      required:
+      - challengeId
+      - otp
+      - pin
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        otp:
+          type: string
+          pattern: ^[0-9]{6}$
+          writeOnly: true
+        pin:
+          type: string
+          pattern: ^[0-9]{6}$
+          writeOnly: true
+    CustomerChallenge:
+      type: object
+      required:
+      - challengeId
+      - expiresInSeconds
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        expiresInSeconds:
+          type: integer
+          example: 300
+        testOtp:
+          type: string
+          description: Present only under the loopback-only local OTP simulator.
+    VerifiedCustomer:
+      type: object
+      required:
+      - customerId
+      - status
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PHONE_VERIFIED
