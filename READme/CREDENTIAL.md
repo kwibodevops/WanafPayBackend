@@ -5,3 +5,8 @@ Login: mashakaadam123@gmail.com
 Password: g6czY697xQqYmQsQaDgg
 ```
 
+
+# ADMIN PASSWORD 
+```
+Mashaka258
+```
