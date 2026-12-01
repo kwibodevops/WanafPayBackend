@@ -46,3 +46,22 @@
 | **R2 · Business and finance reports** | Build daily transaction and transfer-route summaries | Build fee revenue, merchant settlement and reconciliation exception reports | Publish authorised report views and CSV exports |
 | **R3 · Operational analysis** | Measure delivery times and the percentage delivered within five seconds by route | Analyse pending transfers, failures and returns by partner | Schedule reports and verify totals against finance records |
 
+# Web frontend · 5 phases, 15 tasks
+
+| Phase | Task 1 | Task 2 | Task 3 |
+|---|---|---|---|
+| **W1 · Foundation and access** | Build the responsive Vue layout and shared components | Connect sign-in, sessions and permissions to the API | Set up Kiswahili and English and accessible form patterns |
+| **W2 · Merchant portal** | Build onboarding, verification status and staff management | Build QR, links, invoices, checkout and refund screens | Build transaction history, payout settings and settlement views |
+| **W3 · Developer portal** | Build developer registration and sandbox credentials | Publish API examples and webhook testing tools | Build production access requests and credential management |
+| **W4 · Operations and finance** | Build transaction tracing by WanafPay ID and partner reference | Build support cases, risk reviews and approval screens | Display reconciliation, fees and operational reports |
+| **W5 · Web release** | Connect all role-based flows to the integrated backend | Verify accessibility, responsiveness and translations | Complete merchant, developer and staff acceptance testing |
+
+# Mobile application · 5 phases, 15 tasks
+
+| Phase | Task 1 | Task 2 | Task 3 |
+|---|---|---|---|
+| **M1 · Foundation and onboarding** | Set up Flutter for Android and iOS with Kiswahili and English | Build registration, OTP, PIN and recovery | Build country-based KYC and wallet activation |
+| **M2 · Wallet and everyday payments** | Build the wallet home, balances and pockets | Build top-up and cash-out flows | Build QR and payment link flows, history and receipts |
+| **M3 · Domestic transfers** | Build recipient lookup and confirmation | Connect **TZ → TZ** and **UAE → UAE** transfers | Show fees, transfer status and receipts |
+| **M4 · Cross-border transfers** | Build the AED/TZS quote screen with fees and expiry | Connect **TZ → UAE** and **UAE → TZ** transfers | Show pending, delivered and refunded states with a transaction ID for support |
+| **M5 · Mobile release** | Verify behaviour on slow networks, interrupted sessions and repeated taps | Complete device testing and closed-pilot acceptance | Prepare and submit Android and iOS releases |
