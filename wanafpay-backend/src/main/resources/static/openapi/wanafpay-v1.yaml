@@ -153,6 +153,184 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/CustomerAuthUnavailable'
+  /v1/admin/customers/{customerId}/onboarding:
+    parameters:
+    - name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      operationId: getCustomerOnboarding
+      summary: Get the onboarding case
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current onboarding state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerOnboarding'
+        '401':
+          description: Staff authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Customer or case unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: startSimulatedCustomerOnboarding
+      summary: Start simulated KYC
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current onboarding state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerOnboarding'
+        '401':
+          description: Staff authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Customer or case unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Phone verification or state transition rejected
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerOnboardingStart'
+  /v1/admin/customers/{customerId}/onboarding/simulate:
+    parameters:
+    - name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      operationId: simulateOnboardingPartnerEvent
+      summary: Apply a simulated partner event
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current onboarding state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerOnboarding'
+        '401':
+          description: Staff authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Customer or case unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Phone verification or state transition rejected
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      parameters:
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerOnboardingEvent'
 components:
   responses:
     InternalError:
@@ -173,6 +351,10 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+  securitySchemes:
+    onboardingAdminBasic:
+      type: http
+      scheme: basic
   schemas:
     Market:
       type: object
@@ -269,3 +451,75 @@ components:
           type: string
           enum:
           - PHONE_VERIFIED
+    CustomerOnboardingStart:
+      type: object
+      required:
+      - mode
+      properties:
+        mode:
+          type: string
+          enum:
+          - SIMULATED
+    CustomerOnboardingEvent:
+      type: object
+      required:
+      - event
+      properties:
+        event:
+          type: string
+          enum:
+          - KYC_APPROVED
+          - KYC_REJECTED
+          - WALLET_CONFIRMED
+    CustomerOnboarding:
+      type: object
+      required:
+      - customerId
+      - countryCode
+      - currencyCode
+      - partnerCode
+      - mode
+      - kycReference
+      - status
+      - walletReference
+      - updatedAt
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        countryCode:
+          type: string
+          enum:
+          - TZ
+          - AE
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        partnerCode:
+          type: string
+          enum:
+          - SELCOM
+          - UAE_PARTNER
+        mode:
+          type: string
+          enum:
+          - SIMULATED
+        kycReference:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - KYC_PENDING
+          - KYC_REJECTED
+          - WALLET_PENDING
+          - WALLET_ACTIVE
+        walletReference:
+          type: string
+          format: uuid
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
