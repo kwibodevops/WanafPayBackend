@@ -90,6 +90,10 @@ public class SecurityConfiguration {
                 CUSTOMER_RISK_PATH + "/reviews/{reviewId}/decision")
     };
 
+    private static final RequestMatcher LEDGER_SIMULATION_POST =
+            PathPatternRequestMatcher.withDefaults().matcher(
+                    HttpMethod.POST, "/v1/admin/ledger/simulate/confirmed-events");
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -106,7 +110,8 @@ public class SecurityConfiguration {
                 .csrf(csrf -> csrf.ignoringRequestMatchers(CUSTOMER_AUTH_POSTS)
                         .ignoringRequestMatchers(ONBOARDING_POSTS)
                         .ignoringRequestMatchers(RISK_REVIEWER_POSTS)
-                        .ignoringRequestMatchers(RISK_ADMIN_POSTS))
+                        .ignoringRequestMatchers(RISK_ADMIN_POSTS)
+                        .ignoringRequestMatchers(LEDGER_SIMULATION_POST))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -118,6 +123,8 @@ public class SecurityConfiguration {
                         .requestMatchers(CUSTOMER_AUTH_POSTS).permitAll()
                         .requestMatchers(ONBOARDING_POSTS).hasRole("ADMIN")
                         .requestMatchers(RISK_ADMIN_POSTS).hasRole("ADMIN")
+                        .requestMatchers(LEDGER_SIMULATION_POST).hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/v1/admin/ledger/journals/{journalId}").hasRole("ADMIN")
                         .requestMatchers(RISK_REVIEWER_POSTS).hasAnyRole("ADMIN", "OPERATOR")
                         .requestMatchers(HttpMethod.GET, CUSTOMER_RISK_PATH + "/reviews")
                                 .hasAnyRole("ADMIN", "OPERATOR")
