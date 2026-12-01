@@ -1,0 +1,103 @@
+openapi: 3.0.3
+info:
+  title: WanafPay API
+  version: 1.0.0
+servers:
+  - url: /
+paths:
+  /v1/markets:
+    get:
+      operationId: listMarkets
+      summary: List supported markets
+      responses:
+        '200':
+          description: Markets ordered by country code
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Market'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/markets/{countryCode}:
+    get:
+      operationId: getMarket
+      summary: Retrieve a supported market
+      parameters:
+        - name: countryCode
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z]{2}$'
+          example: TZ
+      responses:
+        '200':
+          description: Requested market
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Market'
+        '400':
+          description: Invalid country code format
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Bad Request
+                status: 400
+                detail: Enter a two-letter country code, such as TZ or AE.
+                code: INVALID_COUNTRY_CODE
+        '404':
+          description: Market is unsupported
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Not Found
+                status: 404
+                detail: WanafPay does not support the requested market.
+                code: MARKET_NOT_FOUND
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  responses:
+    InternalError:
+      description: The server could not complete the request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Market:
+      type: object
+      required: [countryCode, currencyCode, displayName]
+      properties:
+        countryCode:
+          type: string
+          example: TZ
+        currencyCode:
+          type: string
+          example: TZS
+        displayName:
+          type: string
+          example: Tanzania
+    Problem:
+      type: object
+      required: [title, status, detail, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
