@@ -24,3 +24,4 @@
 | Mobile application | Flutter and Dart | 5 | 15 |
 | **Total** | | **21** | **63** |
 
+# Backend · 8 phases, 24 tasks
