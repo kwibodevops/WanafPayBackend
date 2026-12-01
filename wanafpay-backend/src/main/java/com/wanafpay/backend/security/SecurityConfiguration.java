@@ -32,6 +32,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration(proxyBeanMethods = false)
@@ -64,6 +66,13 @@ public class SecurityConfiguration {
                 .build());
     }
 
+    private static final RequestMatcher[] CUSTOMER_AUTH_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/customers/auth/register"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/customers/auth/register/verify"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/customers/auth/recovery"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/customers/auth/recovery/verify")
+    };
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -77,6 +86,7 @@ public class SecurityConfiguration {
         return http
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
+                .csrf(csrf -> csrf.ignoringRequestMatchers(CUSTOMER_AUTH_POSTS))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -85,6 +95,7 @@ public class SecurityConfiguration {
                                         "ACCESS_DENIED", "Your account does not have access.")))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(CUSTOMER_AUTH_POSTS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health",
                                 "/openapi/wanafpay-v1.yaml", "/v1/markets",
                                 "/v1/markets/{countryCode}").permitAll()
