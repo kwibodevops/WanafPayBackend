@@ -767,6 +767,498 @@ paths:
         schema:
           type: string
           format: uuid
+  /v1/admin/customers/{customerId}/wallet/balance:
+    parameters:
+    - name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      operationId: getWalletBalance
+      summary: Read wallet balances
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Wallet simulator result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletBalance'
+        '400':
+          description: Invalid input
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Wallet item not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Wallet unavailable, insufficient funds or conflicting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /v1/admin/customers/{customerId}/wallet/pockets:
+    parameters:
+    - name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      operationId: listWalletPockets
+      summary: List wallet pockets
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Wallet simulator result
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WalletPocket'
+        '400':
+          description: Invalid input
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Wallet item not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Wallet unavailable, insufficient funds or conflicting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      operationId: createWalletPocket
+      summary: Create a simulator pocket
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Wallet simulator result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletPocket'
+        '400':
+          description: Invalid input
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Wallet item not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Wallet unavailable, insufficient funds or conflicting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Ledger simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletPocketRequest'
+  /v1/admin/customers/{customerId}/wallet/pockets/{pocketId}/moves:
+    parameters:
+    - name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      operationId: moveWalletPocketFunds
+      summary: Allocate funds to or from a pocket
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Wallet simulator result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletPocketMove'
+        '400':
+          description: Invalid input
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Wallet item not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Wallet unavailable, insufficient funds or conflicting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Ledger simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: pocketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletPocketMoveRequest'
+  /v1/admin/customers/{customerId}/wallet/holds:
+    parameters:
+    - name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      operationId: placeWalletHold
+      summary: Reserve simulator wallet funds
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Wallet simulator result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletHold'
+        '400':
+          description: Invalid input
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Wallet item not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Wallet unavailable, insufficient funds or conflicting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Ledger simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletHoldRequest'
+  /v1/admin/customers/{customerId}/wallet/holds/{holdId}/release:
+    parameters:
+    - name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      operationId: releaseWalletHold
+      summary: Release an active simulator hold
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Wallet simulator result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletHold'
+        '400':
+          description: Invalid input
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Wallet item not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Wallet unavailable, insufficient funds or conflicting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Ledger simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: holdId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+  /v1/admin/customers/{customerId}/wallet/history:
+    parameters:
+    - name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      operationId: getWalletHistory
+      summary: Read wallet activity
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Wallet simulator result
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WalletHistoryItem'
+        '400':
+          description: Invalid input
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Wallet item not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Wallet unavailable, insufficient funds or conflicting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
 components:
   responses:
     InternalError:
@@ -1220,6 +1712,11 @@ components:
           type: integer
           format: int64
           minimum: 1
+        holdId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Optional existing hold for a matching confirmed debit.
       required:
       - customerId
       - movement
@@ -1318,3 +1815,198 @@ components:
       required:
       - journal
       - entries
+    WalletBalance:
+      type: object
+      properties:
+        walletReference:
+          type: string
+          format: uuid
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        postedMinor:
+          type: integer
+        allocatedMinor:
+          type: integer
+        heldMinor:
+          type: integer
+        availableMinor:
+          type: integer
+      required:
+      - walletReference
+      - currencyCode
+      - postedMinor
+      - allocatedMinor
+      - heldMinor
+      - availableMinor
+    WalletPocket:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        balanceMinor:
+          type: integer
+      required:
+      - id
+      - name
+      - balanceMinor
+    WalletPocketMove:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        pocketId:
+          type: string
+          format: uuid
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        direction:
+          type: string
+          enum:
+          - TO_POCKET
+          - TO_WALLET
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - pocketId
+      - requestReference
+      - direction
+      - amountMinor
+      - createdAt
+    WalletHold:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - RELEASED
+          - CONSUMED
+        createdAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+        consumedJournalId:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - id
+      - requestReference
+      - amountMinor
+      - status
+      - createdAt
+      - closedAt
+      - consumedJournalId
+    WalletHistoryItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - TOP_UP
+          - CASH_OUT
+          - DOMESTIC_TRANSFER
+          - POCKET_MOVE
+          - HOLD
+        status:
+          type: string
+          enum:
+          - POSTED
+          - ACTIVE
+          - RELEASED
+          - CONSUMED
+        direction:
+          type: string
+          enum:
+          - IN
+          - OUT
+          - TO_POCKET
+          - TO_WALLET
+          - RESERVE
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        occurredAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - type
+      - status
+      - direction
+      - amountMinor
+      - occurredAt
+    WalletPocketRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+      required:
+      - name
+    WalletPocketMoveRequest:
+      type: object
+      properties:
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        direction:
+          type: string
+          enum:
+          - TO_POCKET
+          - TO_WALLET
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+      required:
+      - requestReference
+      - direction
+      - amountMinor
+    WalletHoldRequest:
+      type: object
+      properties:
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+      required:
+      - requestReference
+      - amountMinor
