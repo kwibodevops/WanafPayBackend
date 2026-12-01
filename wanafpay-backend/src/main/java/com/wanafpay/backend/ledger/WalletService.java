@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import static com.wanafpay.backend.ledger.LedgerPostingService.problem;
@@ -34,7 +35,7 @@ public class WalletService {
                 """).param("wallet", activeWallet(customerId, false)).query(Pocket.class).list();
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Pocket createPocket(UUID customerId, String name) {
         if (name == null || name.strip().isEmpty() || name.strip().length() > 60) {
             throw problem(HttpStatus.BAD_REQUEST, "INVALID_POCKET_NAME", "Choose a pocket name of 1 to 60 characters.");
@@ -50,7 +51,7 @@ public class WalletService {
                         problem(HttpStatus.CONFLICT, "POCKET_NAME_EXISTS", "This wallet already has that pocket name."));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public PocketMove move(UUID customerId, UUID pocketId, String reference, Direction direction, Long amount) {
         requireAmountAndReference(reference, amount);
         if (direction == null) {
@@ -88,7 +89,7 @@ public class WalletService {
                 .query(PocketMove.class).single();
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Hold placeHold(UUID customerId, String reference, Long amount) {
         requireAmountAndReference(reference, amount);
         UUID wallet = activeWallet(customerId, true);
@@ -112,7 +113,7 @@ public class WalletService {
                 .param("reference", reference).param("amount", amount).query(Hold.class).single();
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Hold releaseHold(UUID customerId, UUID holdId) {
         UUID wallet = activeWallet(customerId, true);
         var updated = jdbc.sql("""
