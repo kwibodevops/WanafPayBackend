@@ -36,3 +36,13 @@
 | **B6 · Merchant payments and developer API** | Build merchant verification, staff roles and payout settings | Build checkout, QR, payment links, invoices and refunds | Deliver merchant settlement, signed webhooks and sandbox/live API credentials |
 | **B7 · Finance and support** | Reconcile partner balances, transactions, fees and settlement records | Build support cases, transaction tracing and reconciliation exceptions | Add notifications, receipts and controlled adjustment approvals |
 | **B8 · Live verification and release** | Run all four routes against partner test accounts with low limits | Verify duplicate prevention, returns, security, performance and recovery | Complete partner certification, closed pilot and production rollout |
+
+
+# Reporting and data analysis · 3 phases, 9 tasks
+
+| Phase | Task 1 | Task 2 | Task 3 |
+|---|---|---|---|
+| **R1 · Reporting data** | Set up read-only access to reporting data | Define datasets for transfers, fees, settlement and exceptions | Validate completeness, freshness and currency handling |
+| **R2 · Business and finance reports** | Build daily transaction and transfer-route summaries | Build fee revenue, merchant settlement and reconciliation exception reports | Publish authorised report views and CSV exports |
+| **R3 · Operational analysis** | Measure delivery times and the percentage delivered within five seconds by route | Analyse pending transfers, failures and returns by partner | Schedule reports and verify totals against finance records |
+
