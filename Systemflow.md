@@ -13,3 +13,14 @@
 | **Mobile app** | **Flutter + Dart** | One Android and iOS app for onboarding, wallets, transfers, receipts and cash-out. |
 | **Web dashboards** | **Vue 3 + TypeScript** | Merchant, developer and support dashboards, including sandbox credentials and transaction tracing. |
 | **Analytics** | **Python when needed** | Reporting and analysis from a reporting copy of the data. |
+
+
+# PHASES 
+| Workstream | Technology | Phases | Tasks |
+|---|---|---:|---:|
+| Backend and payment API | Java, Spring Boot, PostgreSQL | 8 | 24 |
+| Reporting and data analysis | Python and read-only reporting data | 3 | 9 |
+| Web frontend | Vue 3 and TypeScript | 5 | 15 |
+| Mobile application | Flutter and Dart | 5 | 15 |
+| **Total** | | **21** | **63** |
+
