@@ -73,6 +73,12 @@ public class SecurityConfiguration {
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/customers/auth/recovery/verify")
     };
 
+    private static final String ONBOARDING_PATH = "/v1/admin/customers/{customerId}/onboarding";
+    private static final RequestMatcher[] ONBOARDING_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, ONBOARDING_PATH),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, ONBOARDING_PATH + "/simulate")
+    };
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -86,7 +92,8 @@ public class SecurityConfiguration {
         return http
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
-                .csrf(csrf -> csrf.ignoringRequestMatchers(CUSTOMER_AUTH_POSTS))
+                .csrf(csrf -> csrf.ignoringRequestMatchers(CUSTOMER_AUTH_POSTS)
+                        .ignoringRequestMatchers(ONBOARDING_POSTS))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -96,6 +103,8 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(CUSTOMER_AUTH_POSTS).permitAll()
+                        .requestMatchers(ONBOARDING_POSTS).hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, ONBOARDING_PATH).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/actuator/health",
                                 "/openapi/wanafpay-v1.yaml", "/v1/markets",
                                 "/v1/markets/{countryCode}").permitAll()
