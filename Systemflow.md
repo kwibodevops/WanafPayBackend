@@ -25,3 +25,14 @@
 | **Total** | | **21** | **63** |
 
 # Backend · 8 phases, 24 tasks
+
+| Phase | Task 1 | Task 2 | Task 3 |
+|---|---|---|---|
+| **B1 · Foundation** | Set up Spring Boot, PostgreSQL and migrations | Define the OpenAPI contract and common error responses | Set up authentication, access controls and audit logging |
+| **B2 · Customer onboarding and risk** | Build registration, OTP, PIN and account recovery | Route KYC and wallet creation by country of residence | Implement verification tiers, transaction limits and risk review |
+| **B3 · Wallet and ledger** | Build the double-entry ledger that mirrors partner movements | Implement balances, holds, pockets and transaction history | Prevent duplicate postings and verify balance consistency under concurrent requests |
+| **B4 · Partner integrations and local payments** | Build the Selcom and UAE partner adapters and simulators | Implement top-up and cash-out in each market | Implement **TZ → TZ** and **UAE → UAE** transfers |
+| **B5 · Cross-border transfers** | Build FX quotes, expiry and fee disclosure | Implement **TZ → UAE** and **UAE → TZ**, with TerraPay fallback where confirmed | Track both partner references, query pending transfers and confirm deliveries and returns |
+| **B6 · Merchant payments and developer API** | Build merchant verification, staff roles and payout settings | Build checkout, QR, payment links, invoices and refunds | Deliver merchant settlement, signed webhooks and sandbox/live API credentials |
+| **B7 · Finance and support** | Reconcile partner balances, transactions, fees and settlement records | Build support cases, transaction tracing and reconciliation exceptions | Add notifications, receipts and controlled adjustment approvals |
+| **B8 · Live verification and release** | Run all four routes against partner test accounts with low limits | Verify duplicate prevention, returns, security, performance and recovery | Complete partner certification, closed pilot and production rollout |
