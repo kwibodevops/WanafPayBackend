@@ -55,8 +55,8 @@ public class SecurityConfiguration {
     private void addLocalUser(InMemoryUserDetailsManager users, Environment env,
             BCryptPasswordEncoder encoder, String username, String role, String variable) {
         String password = env.getRequiredProperty(variable);
-        if (password.length() < 16 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new IllegalStateException(variable + " must have at least 16 characters and at most 72 bytes.");
+        if (password.length() < 12 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalStateException(variable + " must have at least 12 characters and at most 72 bytes.");
         }
         users.createUser(User.withUsername(username)
                 .password(encoder.encode(password))
