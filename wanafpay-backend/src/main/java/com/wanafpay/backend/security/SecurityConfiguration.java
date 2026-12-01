@@ -79,6 +79,17 @@ public class SecurityConfiguration {
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, ONBOARDING_PATH + "/simulate")
     };
 
+    private static final String CUSTOMER_RISK_PATH = "/v1/admin/customers/{customerId}/risk";
+    private static final RequestMatcher[] RISK_REVIEWER_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, CUSTOMER_RISK_PATH + "/assessment"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, CUSTOMER_RISK_PATH + "/reviews")
+    };
+    private static final RequestMatcher[] RISK_ADMIN_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/admin/risk/limits/{countryCode}"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                CUSTOMER_RISK_PATH + "/reviews/{reviewId}/decision")
+    };
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -93,7 +104,9 @@ public class SecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .csrf(csrf -> csrf.ignoringRequestMatchers(CUSTOMER_AUTH_POSTS)
-                        .ignoringRequestMatchers(ONBOARDING_POSTS))
+                        .ignoringRequestMatchers(ONBOARDING_POSTS)
+                        .ignoringRequestMatchers(RISK_REVIEWER_POSTS)
+                        .ignoringRequestMatchers(RISK_ADMIN_POSTS))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -104,6 +117,10 @@ public class SecurityConfiguration {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(CUSTOMER_AUTH_POSTS).permitAll()
                         .requestMatchers(ONBOARDING_POSTS).hasRole("ADMIN")
+                        .requestMatchers(RISK_ADMIN_POSTS).hasRole("ADMIN")
+                        .requestMatchers(RISK_REVIEWER_POSTS).hasAnyRole("ADMIN", "OPERATOR")
+                        .requestMatchers(HttpMethod.GET, CUSTOMER_RISK_PATH + "/reviews")
+                                .hasAnyRole("ADMIN", "OPERATOR")
                         .requestMatchers(HttpMethod.GET, ONBOARDING_PATH).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/actuator/health",
                                 "/openapi/wanafpay-v1.yaml", "/v1/markets",
