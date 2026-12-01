@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: wanafpay-backend
+  datasource:
+    url: ${WANAFPAY_DB_URL:jdbc:postgresql://localhost:5432/wanafpay}
+    username: ${WANAFPAY_DB_USER:wanafpay}
+    password: ${WANAFPAY_DB_PASSWORD}
+  flyway:
+    validate-on-migrate: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
