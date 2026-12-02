@@ -4988,6 +4988,264 @@ paths:
         schema:
           type: string
           format: uuid
+  /v1/admin/reconciliation/runs:
+    post:
+      operationId: runPartnerReconciliation
+      summary: Compare a normalized partner statement with ledger evidence
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Reconciliation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerReconciliationSummary'
+        '400':
+          description: Invalid statement or page
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Run unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Duplicate statement or ambiguous ledger scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerReconciliationRequest'
+    get:
+      operationId: listPartnerReconciliationRuns
+      summary: List recent reconciliation runs
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Reconciliation result
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PartnerReconciliationRun'
+        '400':
+          description: Invalid statement or page
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Run unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Duplicate statement or ambiguous ledger scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+  /v1/admin/reconciliation/runs/{runId}:
+    get:
+      operationId: getPartnerReconciliationRun
+      summary: Read a saved reconciliation summary
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Reconciliation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerReconciliationSummary'
+        '400':
+          description: Invalid statement or page
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Run unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Duplicate statement or ambiguous ledger scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /v1/admin/reconciliation/runs/{runId}/items:
+    get:
+      operationId: getPartnerReconciliationItems
+      summary: Read matches and exceptions for a saved run
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Reconciliation result
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PartnerReconciliationItem'
+        '400':
+          description: Invalid statement or page
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Run unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Duplicate statement or ambiguous ledger scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: exceptionsOnly
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: true
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
 components:
   responses:
     InternalError:
@@ -7331,3 +7589,172 @@ components:
           format: password
       required:
       - secretBase64Url
+    PartnerStatementItem:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+          - WALLET_BALANCE
+          - TRANSACTION
+          - FX_FEE
+          - MERCHANT_SETTLEMENT
+        reference:
+          type: string
+        amountMinor:
+          type: integer
+      required:
+      - category
+      - reference
+      - amountMinor
+    PartnerReconciliationRequest:
+      type: object
+      properties:
+        partner:
+          type: string
+          enum:
+          - SELCOM
+          - UAE_PARTNER
+        statementReference:
+          type: string
+        fromAt:
+          type: string
+          format: date-time
+        toAt:
+          type: string
+          format: date-time
+        categories:
+          type: array
+          items:
+            type: string
+            enum:
+            - WALLET_BALANCE
+            - TRANSACTION
+            - FX_FEE
+            - MERCHANT_SETTLEMENT
+          minItems: 1
+          uniqueItems: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerStatementItem'
+          maxItems: 10000
+      required:
+      - partner
+      - statementReference
+      - fromAt
+      - toAt
+      - categories
+      - items
+    PartnerReconciliationRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        partnerCode:
+          type: string
+          enum:
+          - SELCOM
+          - UAE_PARTNER
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        statementReference:
+          type: string
+        fromAt:
+          type: string
+          format: date-time
+        toAt:
+          type: string
+          format: date-time
+        categories:
+          type: string
+        submittedBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - partnerCode
+      - currencyCode
+      - statementReference
+      - fromAt
+      - toAt
+      - categories
+      - submittedBy
+      - createdAt
+    PartnerReconciliationSummary:
+      type: object
+      properties:
+        run:
+          $ref: '#/components/schemas/PartnerReconciliationRun'
+        counts:
+          type: object
+          properties:
+            MATCHED:
+              type: integer
+              minimum: 0
+            MISSING_PARTNER:
+              type: integer
+              minimum: 0
+            MISSING_LEDGER:
+              type: integer
+              minimum: 0
+            AMOUNT_MISMATCH:
+              type: integer
+              minimum: 0
+          required:
+          - MATCHED
+          - MISSING_PARTNER
+          - MISSING_LEDGER
+          - AMOUNT_MISMATCH
+        matchedCount:
+          type: integer
+          minimum: 0
+        exceptionCount:
+          type: integer
+          minimum: 0
+      required:
+      - run
+      - counts
+      - matchedCount
+      - exceptionCount
+    PartnerReconciliationItem:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+          - WALLET_BALANCE
+          - TRANSACTION
+          - FX_FEE
+          - MERCHANT_SETTLEMENT
+        reference:
+          type: string
+        expectedAmountMinor:
+          type: integer
+          nullable: true
+        partnerAmountMinor:
+          type: integer
+          nullable: true
+        outcome:
+          type: string
+          enum:
+          - MATCHED
+          - MISSING_PARTNER
+          - MISSING_LEDGER
+          - AMOUNT_MISMATCH
+        differenceMinor:
+          type: integer
+          nullable: true
+      required:
+      - category
+      - reference
+      - expectedAmountMinor
+      - partnerAmountMinor
+      - outcome
+      - differenceMinor
