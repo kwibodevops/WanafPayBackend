@@ -180,6 +180,12 @@ public class SecurityConfiguration {
     private static final RequestMatcher RECONCILIATION_POST =
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, RECONCILIATION_RUNS);
 
+    private static final String SUPPORT_ROOT = "/v1/admin/support";
+    private static final RequestMatcher[] SUPPORT_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, SUPPORT_ROOT + "/cases"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, SUPPORT_ROOT + "/cases/{caseId}/actions")
+    };
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -210,7 +216,8 @@ public class SecurityConfiguration {
                         .ignoringRequestMatchers(SANDBOX_POST)
                         .ignoringRequestMatchers(MERCHANT_INTEGRATION_POSTS)
                         .ignoringRequestMatchers(MERCHANT_INTEGRATION_ADMIN_POSTS)
-                        .ignoringRequestMatchers(RECONCILIATION_POST))
+                        .ignoringRequestMatchers(RECONCILIATION_POST)
+                        .ignoringRequestMatchers(SUPPORT_POSTS))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -232,6 +239,10 @@ public class SecurityConfiguration {
                         .requestMatchers(CHECKOUT_CONFIRM_POST).hasRole("ADMIN")
                         .requestMatchers(MERCHANT_INTEGRATION_ADMIN_POSTS).hasRole("ADMIN")
                         .requestMatchers(RECONCILIATION_POST).hasRole("ADMIN")
+                        .requestMatchers(SUPPORT_POSTS).hasAnyRole("ADMIN", "OPERATOR")
+                        .requestMatchers(HttpMethod.GET, SUPPORT_ROOT + "/cases", SUPPORT_ROOT + "/cases/{caseId}",
+                                SUPPORT_ROOT + "/cases/{caseId}/events", SUPPORT_ROOT + "/traces")
+                                .hasAnyRole("ADMIN", "OPERATOR")
                         .requestMatchers(HttpMethod.GET, RECONCILIATION_RUNS, RECONCILIATION_RUNS + "/{runId}",
                                 RECONCILIATION_RUNS + "/{runId}/items").hasRole("ADMIN")
                         .requestMatchers(MERCHANT_INTEGRATION_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
