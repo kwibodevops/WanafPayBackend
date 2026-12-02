@@ -101,6 +101,7 @@ public class LedgerPostingService {
         Account credit = switch (event.movement()) {
             case TOP_UP, XBR_RECEIVE, XBR_RETURN_CREDIT, MERCHANT_REFUND -> walletAccount;
             case CASH_OUT, XBR_SEND, XBR_RETURN_DEBIT, MERCHANT_PAYMENT -> clearing;
+            case MERCHANT_PAYOUT -> throw new IllegalArgumentException("Use the merchant payout posting method");
             case DOMESTIC_TRANSFER -> Account.wallet(recipientReference);
         };
         UUID debitId;
@@ -126,6 +127,11 @@ public class LedgerPostingService {
                         "No matching active hold exists for this debit confirmation.");
             }
         }
+        insertEntries(id, wallet, debitId, creditId, event.amountMinor(), actor);
+        return getJournal(id);
+    }
+
+    private void insertEntries(UUID id, Wallet wallet, UUID debitId, UUID creditId, long amount, String actor) {
         jdbc.sql("""
                 INSERT INTO ledger.entries
                     (journal_id, account_id, mode, partner_code, currency_code, side, amount_minor)
@@ -133,13 +139,30 @@ public class LedgerPostingService {
                        (:id, :credit, 'SIMULATED', :partner, :currency, 'CREDIT', :amount)
                 """).param("id", id).param("debit", debitId).param("credit", creditId)
                 .param("partner", wallet.partnerCode()).param("currency", wallet.currencyCode())
-                .param("amount", event.amountMinor()).update();
+                .param("amount", amount).update();
 
         jdbc.sql("""
                 INSERT INTO access_audit_events (actor, action, http_status)
                 VALUES (:actor, 'SIMULATED_LEDGER_POST', 200)
                 """).param("actor", actor).update();
-        return getJournal(id);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public UUID postMerchantPayout(UUID merchantId, UUID settlementId, String partner,
+            String currency, long amount, String actor) {
+        var scope = new Wallet(null, partner, currency);
+        UUID clearing = ensureAccount(scope, new Account("CLEARING", "PARTNER_CLEARING", null, null));
+        UUID payable = ensureAccount(scope, new Account("MERCHANT:" + merchantId, "MERCHANT_PAYABLE", null, merchantId));
+        UUID journalId = UUID.randomUUID();
+        jdbc.sql("""
+                INSERT INTO ledger.journals (id, mode, partner_code, currency_code,
+                    partner_event_reference, movement, amount_minor, merchant_id)
+                VALUES (:id, 'SIMULATED', :partner, :currency, :event, 'MERCHANT_PAYOUT', :amount, :merchant)
+                """).param("id", journalId).param("partner", partner).param("currency", currency)
+                .param("event", "merchant:payout:" + settlementId).param("amount", amount)
+                .param("merchant", merchantId).update();
+        insertEntries(journalId, scope, payable, clearing, amount, actor);
+        return journalId;
     }
 
     @Transactional(readOnly = true)
@@ -219,14 +242,14 @@ public class LedgerPostingService {
     }
 
     public enum Movement {
-        TOP_UP, CASH_OUT, DOMESTIC_TRANSFER, XBR_SEND, XBR_RECEIVE, XBR_RETURN_DEBIT, XBR_RETURN_CREDIT, MERCHANT_PAYMENT, MERCHANT_REFUND;
+        TOP_UP, CASH_OUT, DOMESTIC_TRANSFER, XBR_SEND, XBR_RECEIVE, XBR_RETURN_DEBIT, XBR_RETURN_CREDIT, MERCHANT_PAYMENT, MERCHANT_REFUND, MERCHANT_PAYOUT;
 
         boolean creditsWallet() {
             return this == TOP_UP || this == XBR_RECEIVE || this == XBR_RETURN_CREDIT || this == MERCHANT_REFUND;
         }
 
         boolean merchantMovement() {
-            return this == MERCHANT_PAYMENT || this == MERCHANT_REFUND;
+            return this == MERCHANT_PAYMENT || this == MERCHANT_REFUND || this == MERCHANT_PAYOUT;
         }
 
         boolean crossBorder() {
