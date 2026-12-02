@@ -122,6 +122,15 @@ public class SecurityConfiguration {
     private static final RequestMatcher FX_QUOTE_POST =
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, FX_QUOTE_PATH);
 
+    private static final String CROSS_BORDER_PATH = "/v1/admin/customers/{customerId}/transfers/cross-border";
+    private static final RequestMatcher[] CROSS_BORDER_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, CROSS_BORDER_PATH),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, CROSS_BORDER_PATH + "/{transferId}/fallback"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, CROSS_BORDER_PATH + "/{transferId}/close-failed"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                CROSS_BORDER_PATH + "/{transferId}/attempts/{attemptId}/outcome")
+    };
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -143,7 +152,8 @@ public class SecurityConfiguration {
                         .ignoringRequestMatchers(WALLET_SIMULATION_POSTS)
                         .ignoringRequestMatchers(PARTNER_SIMULATION_POSTS)
                         .ignoringRequestMatchers(FUNDING_POSTS)
-                        .ignoringRequestMatchers(FX_QUOTE_POST))
+                        .ignoringRequestMatchers(FX_QUOTE_POST)
+                        .ignoringRequestMatchers(CROSS_BORDER_POSTS))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -160,6 +170,8 @@ public class SecurityConfiguration {
                         .requestMatchers(PARTNER_SIMULATION_POSTS).hasRole("ADMIN")
                         .requestMatchers(FUNDING_POSTS).hasRole("ADMIN")
                         .requestMatchers(FX_QUOTE_POST).hasRole("ADMIN")
+                        .requestMatchers(CROSS_BORDER_POSTS).hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, CROSS_BORDER_PATH + "/{transferId}").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, FX_QUOTE_PATH + "/{quoteId}",
                                 FX_QUOTE_PATH + "/{quoteId}/validate").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, FUNDING_PATH + "/{fundingId}", DOMESTIC_PATH + "/{transferId}")
