@@ -6,7 +6,7 @@ wanafpay-backen
 
 # cd ~/Downloads/Wanafpay/Backend/wanafpay-backend
 
-# read -rsp 'PostgreSQL password for wanafpay: ' WANAFPAY_DB_PASSWORD; echo
+read -rsp 'PostgreSQL password for wanafpay: ' WANAFPAY_DB_PASSWORD; echo
 # read -rsp 'Local admin passphrase: ' WANAFPAY_ADMIN_PASSWORD; echo
 # read -rsp 'Local operator passphrase: ' WANAFPAY_OPERATOR_PASSWORD; echo
 # read -rsp 'Customer authentication secret: ' WANAFPAY_CUSTOMER_AUTH_SECRET; echo
