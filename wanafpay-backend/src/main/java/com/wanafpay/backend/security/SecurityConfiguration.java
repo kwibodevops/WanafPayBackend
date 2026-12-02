@@ -23,6 +23,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.Authentication;
@@ -56,6 +60,31 @@ public class SecurityConfiguration {
         }
         return users;
     }
+
+    @Bean
+    UserDetailsService merchantAndStaffUsers(InMemoryUserDetailsManager staff, JdbcClient jdbc) {
+        return username -> {
+            if (!username.contains("@")) {
+                return staff.loadUserByUsername(username);
+            }
+            String email = username.toLowerCase(java.util.Locale.ROOT);
+            return jdbc.sql("SELECT password_hash FROM merchant_accounts WHERE email=:email")
+                    .param("email", email).query(String.class).optional()
+                    .map(hash -> User.withUsername(email).password(hash).roles("MERCHANT_USER").build())
+                    .orElseThrow(() -> new UsernameNotFoundException("Account unavailable"));
+        };
+    }
+
+    private static final String TEAM_PATH = "/v1/merchants/{merchantId}/team";
+    private static final RequestMatcher[] TEAM_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, TEAM_PATH + "/invite"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, TEAM_PATH + "/role"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, TEAM_PATH + "/revoke")
+    };
+    private static final RequestMatcher[] MERCHANT_SIGNUP_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/merchant-auth/challenges"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/merchant-auth/verify")
+    };
 
     private void addLocalUser(InMemoryUserDetailsManager users, Environment env,
             BCryptPasswordEncoder encoder, String username, String role, String variable) {
@@ -195,7 +224,8 @@ public class SecurityConfiguration {
             .matcher(HttpMethod.POST, OPERATIONS_ROOT + "/customers/{customerId}/notifications/{notificationId}/read");
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
+    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc,
+            @Qualifier("merchantAndStaffUsers") UserDetailsService users, BCryptPasswordEncoder encoder)
             throws Exception {
         var unauthorized = (org.springframework.security.web.AuthenticationEntryPoint)
                 (request, response, exception) -> {
@@ -204,10 +234,14 @@ public class SecurityConfiguration {
                             "AUTHENTICATION_REQUIRED", "Valid staff credentials are required.");
                 };
 
-        return http
+        var provider = new DaoAuthenticationProvider(users);
+        provider.setPasswordEncoder(encoder);
+        return http.authenticationProvider(provider)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .csrf(csrf -> csrf.ignoringRequestMatchers(CUSTOMER_AUTH_POSTS)
+                        .ignoringRequestMatchers(MERCHANT_SIGNUP_POSTS)
+                        .ignoringRequestMatchers(TEAM_POSTS)
                         .ignoringRequestMatchers(ONBOARDING_POSTS)
                         .ignoringRequestMatchers(RISK_REVIEWER_POSTS)
                         .ignoringRequestMatchers(RISK_ADMIN_POSTS)
@@ -236,6 +270,11 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(CUSTOMER_AUTH_POSTS).permitAll()
+                        .requestMatchers(MERCHANT_SIGNUP_POSTS).permitAll()
+                        .requestMatchers(TEAM_POSTS).hasAnyRole("MERCHANT_USER", "OPERATOR")
+                        .requestMatchers(HttpMethod.GET, TEAM_PATH, "/v1/merchant-auth/workspaces",
+                                MERCHANT_PATH + "/developer/sandbox-payments")
+                                .hasAnyRole("MERCHANT_USER", "OPERATOR")
                         .requestMatchers(ONBOARDING_POSTS).hasRole("ADMIN")
                         .requestMatchers(RISK_ADMIN_POSTS).hasRole("ADMIN")
                         .requestMatchers(LEDGER_SIMULATION_POST).hasRole("ADMIN")
