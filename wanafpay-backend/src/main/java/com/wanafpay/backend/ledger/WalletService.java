@@ -127,7 +127,7 @@ public class WalletService {
                 """).param("hold", holdId).param("wallet", wallet).query(Boolean.class).single();
         if (pendingFunding) {
             throw problem(HttpStatus.CONFLICT, "FUNDING_HOLD_NOT_RELEASABLE",
-                    "A managed cash-out hold can be released only after the partner confirms failure.");
+                    "A managed operation hold can be released only after the partner confirms failure.");
         }
         var updated = jdbc.sql("""
                 UPDATE ledger.wallet_holds SET status = 'RELEASED', closed_at = clock_timestamp()
