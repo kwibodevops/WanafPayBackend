@@ -5246,6 +5246,423 @@ paths:
           type: integer
           minimum: 0
           default: 0
+  /v1/admin/support/cases:
+    post:
+      operationId: openSupportCase
+      summary: Open a manual support case
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Support result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportCaseRecord'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Support or assignment access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Case unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Invalid case transition
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportOpenCase'
+    get:
+      operationId: listSupportCases
+      summary: List and filter the support and reconciliation queue
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Support result
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupportCaseRecord'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Support or assignment access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Case unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Invalid case transition
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - OPEN
+          - IN_PROGRESS
+          - RESOLVED
+      - name: origin
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - MANUAL
+          - RECONCILIATION
+      - name: assigned
+        in: query
+        required: false
+        schema:
+          type: boolean
+  /v1/admin/support/cases/{caseId}:
+    get:
+      operationId: readSupportCase
+      summary: Read a support case and original reconciliation evidence
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Support result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportCaseDetail'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Support or assignment access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Case unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Invalid case transition
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /v1/admin/support/cases/{caseId}/events:
+    get:
+      operationId: listSupportCaseEvents
+      summary: Read the case audit timeline
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Support result
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupportCaseEvent'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Support or assignment access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Case unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Invalid case transition
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+  /v1/admin/support/cases/{caseId}/actions:
+    post:
+      operationId: actOnSupportCase
+      summary: Assign, add a note, resolve or reopen a support case
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Support result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportCaseRecord'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Support or assignment access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Case unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Invalid case transition
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportCaseAction'
+  /v1/admin/support/traces:
+    get:
+      operationId: searchSupportTransactionTrace
+      summary: Look up financial records by exact ID or reference
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Support result
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupportTraceItem'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Support or assignment access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Case unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Invalid case transition
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: reference
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,149}$
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
 components:
   responses:
     InternalError:
@@ -7758,3 +8175,250 @@ components:
       - partnerAmountMinor
       - outcome
       - differenceMinor
+    SupportOpenCase:
+      type: object
+      properties:
+        topic:
+          type: string
+          enum:
+          - PAYMENT
+          - TRANSFER
+          - PAYOUT
+          - REFUND
+          - OTHER
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 180
+        transactionReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,149}$
+          nullable: true
+      required:
+      - topic
+      - summary
+    SupportCaseAction:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - ASSIGN
+          - NOTE
+          - RESOLVE
+          - REOPEN
+        assignee:
+          type: string
+          nullable: true
+        note:
+          type: string
+          maxLength: 2000
+          nullable: true
+      required:
+      - action
+    SupportCaseRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        origin:
+          type: string
+          enum:
+          - MANUAL
+          - RECONCILIATION
+        topic:
+          type: string
+          enum:
+          - PAYMENT
+          - TRANSFER
+          - PAYOUT
+          - REFUND
+          - OTHER
+          - RECONCILIATION
+        summary:
+          type: string
+        transactionReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,149}$
+          nullable: true
+        reconciliationRunId:
+          type: string
+          format: uuid
+          nullable: true
+        reconciliationCategory:
+          type: string
+          nullable: true
+        reconciliationReference:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+          - OPEN
+          - IN_PROGRESS
+          - RESOLVED
+        openedBy:
+          type: string
+        assignedTo:
+          type: string
+          nullable: true
+        openedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - origin
+      - topic
+      - summary
+      - transactionReference
+      - reconciliationRunId
+      - reconciliationCategory
+      - reconciliationReference
+      - status
+      - openedBy
+      - assignedTo
+      - openedAt
+      - updatedAt
+      - resolvedAt
+    SupportCaseEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        actor:
+          type: string
+        action:
+          type: string
+          enum:
+          - OPENED
+          - ASSIGNED
+          - NOTE
+          - RESOLVED
+          - REOPENED
+        note:
+          type: string
+          nullable: true
+        assignee:
+          type: string
+          nullable: true
+        occurredAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - actor
+      - action
+      - note
+      - assignee
+      - occurredAt
+    SupportReconciliationEvidence:
+      type: object
+      properties:
+        partnerCode:
+          type: string
+          enum:
+          - SELCOM
+          - UAE_PARTNER
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        statementReference:
+          type: string
+        fromAt:
+          type: string
+          format: date-time
+        toAt:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+          enum:
+          - MISSING_PARTNER
+          - MISSING_LEDGER
+          - AMOUNT_MISMATCH
+        expectedAmountMinor:
+          type: integer
+          nullable: true
+        partnerAmountMinor:
+          type: integer
+          nullable: true
+        differenceMinor:
+          type: integer
+          nullable: true
+      required:
+      - partnerCode
+      - currencyCode
+      - statementReference
+      - fromAt
+      - toAt
+      - outcome
+      - expectedAmountMinor
+      - partnerAmountMinor
+      - differenceMinor
+    SupportCaseDetail:
+      type: object
+      properties:
+        supportCase:
+          $ref: '#/components/schemas/SupportCaseRecord'
+        reconciliationEvidence:
+          allOf:
+          - $ref: '#/components/schemas/SupportReconciliationEvidence'
+          nullable: true
+      required:
+      - supportCase
+      - reconciliationEvidence
+    SupportTraceItem:
+      type: object
+      properties:
+        kind:
+          type: string
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        operation:
+          type: string
+        currency:
+          type: string
+          enum:
+          - TZS
+          - AED
+        amountMinor:
+          type: integer
+          format: int64
+        occurredAt:
+          type: string
+          format: date-time
+        requestReference:
+          type: string
+        partnerReferences:
+          type: array
+          items:
+            type: string
+        journalIds:
+          type: array
+          items:
+            type: string
+      required:
+      - kind
+      - id
+      - status
+      - operation
+      - currency
+      - amountMinor
+      - occurredAt
+      - requestReference
+      - partnerReferences
+      - journalIds
