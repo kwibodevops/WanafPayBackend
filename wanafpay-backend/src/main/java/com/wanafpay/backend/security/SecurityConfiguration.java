@@ -157,6 +157,25 @@ public class SecurityConfiguration {
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/payments/{paymentId}/refunds")
     };
 
+    private static final String SANDBOX_REQUESTS = "/v1/sandbox/payment-requests";
+    private static final RequestMatcher SANDBOX_POST =
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, SANDBOX_REQUESTS);
+    private static final RequestMatcher[] MERCHANT_INTEGRATION_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/settlements"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/developer/credentials"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/developer/live-access"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                MERCHANT_PATH + "/developer/credentials/{credentialId}/revoke"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                MERCHANT_PATH + "/webhooks/events/{eventId}/deliver")
+    };
+    private static final RequestMatcher[] MERCHANT_INTEGRATION_ADMIN_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                "/v1/admin/merchants/{merchantId}/settlements/{settlementId}/outcome"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                "/v1/admin/merchants/{merchantId}/developer/live-access/decision")
+    };
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -183,7 +202,10 @@ public class SecurityConfiguration {
                         .ignoringRequestMatchers(MERCHANT_ADMIN_POSTS)
                         .ignoringRequestMatchers(MERCHANT_OWNER_POSTS)
                         .ignoringRequestMatchers(CHECKOUT_CONFIRM_POST)
-                        .ignoringRequestMatchers(CHECKOUT_MERCHANT_POSTS))
+                        .ignoringRequestMatchers(CHECKOUT_MERCHANT_POSTS)
+                        .ignoringRequestMatchers(SANDBOX_POST)
+                        .ignoringRequestMatchers(MERCHANT_INTEGRATION_POSTS)
+                        .ignoringRequestMatchers(MERCHANT_INTEGRATION_ADMIN_POSTS))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -203,6 +225,15 @@ public class SecurityConfiguration {
                         .requestMatchers(CROSS_BORDER_POSTS).hasRole("ADMIN")
                         .requestMatchers(MERCHANT_ADMIN_POSTS).hasRole("ADMIN")
                         .requestMatchers(CHECKOUT_CONFIRM_POST).hasRole("ADMIN")
+                        .requestMatchers(MERCHANT_INTEGRATION_ADMIN_POSTS).hasRole("ADMIN")
+                        .requestMatchers(MERCHANT_INTEGRATION_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
+                        .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/settlements",
+                                MERCHANT_PATH + "/developer/credentials", MERCHANT_PATH + "/webhooks/events",
+                                MERCHANT_PATH + "/webhooks/signing-secret").hasAnyRole("OPERATOR", "MERCHANT_USER")
+                        .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/developer/live-access")
+                                .hasAnyRole("ADMIN", "OPERATOR", "MERCHANT_USER")
+                        .requestMatchers(SANDBOX_POST).permitAll()
+                        .requestMatchers(HttpMethod.GET, SANDBOX_REQUESTS + "/{token}").permitAll()
                         .requestMatchers(CHECKOUT_MERCHANT_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
                         .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/payments/{paymentId}")
                                 .hasAnyRole("OPERATOR", "MERCHANT_USER")
