@@ -109,6 +109,12 @@ public class SecurityConfiguration {
                 PARTNER_SIMULATION_PATH + "/{partner}/{reference}/outcome")
     };
 
+    private static final String FUNDING_PATH = "/v1/admin/customers/{customerId}/funding";
+    private static final RequestMatcher[] FUNDING_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, FUNDING_PATH),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, FUNDING_PATH + "/{fundingId}/reconcile")
+    };
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -128,7 +134,8 @@ public class SecurityConfiguration {
                         .ignoringRequestMatchers(RISK_ADMIN_POSTS)
                         .ignoringRequestMatchers(LEDGER_SIMULATION_POST)
                         .ignoringRequestMatchers(WALLET_SIMULATION_POSTS)
-                        .ignoringRequestMatchers(PARTNER_SIMULATION_POSTS))
+                        .ignoringRequestMatchers(PARTNER_SIMULATION_POSTS)
+                        .ignoringRequestMatchers(FUNDING_POSTS))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -143,6 +150,8 @@ public class SecurityConfiguration {
                         .requestMatchers(LEDGER_SIMULATION_POST).hasRole("ADMIN")
                         .requestMatchers(WALLET_SIMULATION_POSTS).hasRole("ADMIN")
                         .requestMatchers(PARTNER_SIMULATION_POSTS).hasRole("ADMIN")
+                        .requestMatchers(FUNDING_POSTS).hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, FUNDING_PATH + "/{fundingId}").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, PARTNER_SIMULATION_PATH + "/{partner}/{reference}")
                                 .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, WALLET_PATH + "/balance", WALLET_PATH + "/pockets",
