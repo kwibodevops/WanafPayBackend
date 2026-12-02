@@ -5663,6 +5663,476 @@ paths:
           minimum: 1
           maximum: 100
           default: 20
+  /v1/admin/operations/adjustments:
+    post:
+      operationId: proposeWalletAdjustment
+      summary: Propose an evidence-backed wallet correction
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Operations result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsAdjustment'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Staff role or independent approval required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: State, evidence, or balance conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperationsAdjustmentProposal'
+    get:
+      operationId: listWalletAdjustments
+      summary: List wallet adjustment requests
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Operations result
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OperationsAdjustment'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Staff role or independent approval required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: State, evidence, or balance conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+  /v1/admin/operations/adjustments/{adjustmentId}:
+    get:
+      operationId: readWalletAdjustment
+      summary: Read an adjustment and its decision
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Operations result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsAdjustment'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Staff role or independent approval required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: State, evidence, or balance conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: adjustmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /v1/admin/operations/adjustments/{adjustmentId}/decision:
+    post:
+      operationId: decideWalletAdjustment
+      summary: Independently approve or reject a correction
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Operations result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsAdjustment'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Staff role or independent approval required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: State, evidence, or balance conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: adjustmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperationsAdjustmentDecision'
+  /v1/admin/operations/receipts/{journalId}:
+    get:
+      operationId: readOperationsReceipt
+      summary: Read a receipt derived from a posted journal
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Operations result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsReceipt'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Staff role or independent approval required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: State, evidence, or balance conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: journalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /v1/admin/operations/customers/{customerId}/notifications:
+    get:
+      operationId: listCustomerOperationNotifications
+      summary: Read customer in-app operation events
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Operations result
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OperationsNotification'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Staff role or independent approval required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: State, evidence, or balance conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: unreadOnly
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+  /v1/admin/operations/customers/{customerId}/notifications/{notificationId}/read:
+    post:
+      operationId: markCustomerOperationNotificationRead
+      summary: Mark a simulator notification as read
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Operations result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsNotification'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Staff role or independent approval required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: State, evidence, or balance conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: notificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
 components:
   responses:
     InternalError:
@@ -6167,6 +6637,8 @@ components:
           - MERCHANT_PAYMENT
           - MERCHANT_REFUND
           - MERCHANT_PAYOUT
+          - ADJUSTMENT_CREDIT
+          - ADJUSTMENT_DEBIT
         walletReference:
           type: string
           format: uuid
@@ -6208,6 +6680,7 @@ components:
           - PARTNER_CLEARING
           - CUSTOMER_WALLET
           - MERCHANT_PAYABLE
+          - ADJUSTMENT_CLEARING
         side:
           type: string
           enum:
@@ -6367,6 +6840,8 @@ components:
           - XBR_RETURN_CREDIT
           - MERCHANT_PAYMENT
           - MERCHANT_REFUND
+          - ADJUSTMENT_CREDIT
+          - ADJUSTMENT_DEBIT
         status:
           type: string
           enum:
@@ -8422,3 +8897,204 @@ components:
       - requestReference
       - partnerReferences
       - journalIds
+    OperationsAdjustmentProposal:
+      type: object
+      properties:
+        caseId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - caseId
+      - reason
+    OperationsAdjustmentDecision:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - APPROVED
+          - REJECTED
+        note:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - decision
+      - note
+    OperationsAdjustment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        caseId:
+          type: string
+          format: uuid
+        walletReference:
+          type: string
+          format: uuid
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        expectedBalanceMinor:
+          type: integer
+        partnerBalanceMinor:
+          type: integer
+        direction:
+          type: string
+          enum:
+          - CREDIT
+          - DEBIT
+        amountMinor:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+        proposedBy:
+          type: string
+        proposedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: string
+          nullable: true
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+        decisionNote:
+          type: string
+          nullable: true
+        journalId:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - id
+      - caseId
+      - walletReference
+      - currencyCode
+      - expectedBalanceMinor
+      - partnerBalanceMinor
+      - direction
+      - amountMinor
+      - reason
+      - status
+      - proposedBy
+      - proposedAt
+      - decidedBy
+      - decidedAt
+      - decisionNote
+      - journalId
+    OperationsReceipt:
+      type: object
+      properties:
+        journalId:
+          type: string
+          format: uuid
+        mode:
+          type: string
+          enum:
+          - SIMULATED
+        movement:
+          type: string
+          enum:
+          - TOP_UP
+          - CASH_OUT
+          - DOMESTIC_TRANSFER
+          - XBR_SEND
+          - XBR_RECEIVE
+          - XBR_RETURN_DEBIT
+          - XBR_RETURN_CREDIT
+          - MERCHANT_PAYMENT
+          - MERCHANT_REFUND
+          - MERCHANT_PAYOUT
+          - ADJUSTMENT_CREDIT
+          - ADJUSTMENT_DEBIT
+        amountMinor:
+          type: integer
+          format: int64
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        partnerCode:
+          type: string
+          enum:
+          - SELCOM
+          - UAE_PARTNER
+        reference:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+      required:
+      - journalId
+      - mode
+      - movement
+      - amountMinor
+      - currencyCode
+      - partnerCode
+      - reference
+      - postedAt
+    OperationsNotification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+        direction:
+          type: string
+          enum:
+          - IN
+          - OUT
+          - STATUS
+        subjectId:
+          type: string
+          format: uuid
+        journalId:
+          type: string
+          format: uuid
+          nullable: true
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+          nullable: true
+        amountMinor:
+          type: integer
+          format: int64
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - eventType
+      - direction
+      - subjectId
+      - journalId
+      - currencyCode
+      - amountMinor
+      - createdAt
+      - readAt
