@@ -186,6 +186,14 @@ public class SecurityConfiguration {
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, SUPPORT_ROOT + "/cases/{caseId}/actions")
     };
 
+    private static final String OPERATIONS_ROOT = "/v1/admin/operations";
+    private static final RequestMatcher ADJUSTMENT_PROPOSE = PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.POST, OPERATIONS_ROOT + "/adjustments");
+    private static final RequestMatcher ADJUSTMENT_DECIDE = PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.POST, OPERATIONS_ROOT + "/adjustments/{adjustmentId}/decision");
+    private static final RequestMatcher NOTIFICATION_READ = PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.POST, OPERATIONS_ROOT + "/customers/{customerId}/notifications/{notificationId}/read");
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -217,7 +225,8 @@ public class SecurityConfiguration {
                         .ignoringRequestMatchers(MERCHANT_INTEGRATION_POSTS)
                         .ignoringRequestMatchers(MERCHANT_INTEGRATION_ADMIN_POSTS)
                         .ignoringRequestMatchers(RECONCILIATION_POST)
-                        .ignoringRequestMatchers(SUPPORT_POSTS))
+                        .ignoringRequestMatchers(SUPPORT_POSTS)
+                        .ignoringRequestMatchers(ADJUSTMENT_PROPOSE, ADJUSTMENT_DECIDE, NOTIFICATION_READ))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -240,6 +249,12 @@ public class SecurityConfiguration {
                         .requestMatchers(MERCHANT_INTEGRATION_ADMIN_POSTS).hasRole("ADMIN")
                         .requestMatchers(RECONCILIATION_POST).hasRole("ADMIN")
                         .requestMatchers(SUPPORT_POSTS).hasAnyRole("ADMIN", "OPERATOR")
+                        .requestMatchers(ADJUSTMENT_PROPOSE).hasRole("OPERATOR")
+                        .requestMatchers(ADJUSTMENT_DECIDE, NOTIFICATION_READ).hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, OPERATIONS_ROOT + "/adjustments",
+                                OPERATIONS_ROOT + "/adjustments/{adjustmentId}", OPERATIONS_ROOT + "/receipts/{journalId}",
+                                OPERATIONS_ROOT + "/customers/{customerId}/notifications")
+                                .hasAnyRole("ADMIN", "OPERATOR")
                         .requestMatchers(HttpMethod.GET, SUPPORT_ROOT + "/cases", SUPPORT_ROOT + "/cases/{caseId}",
                                 SUPPORT_ROOT + "/cases/{caseId}/events", SUPPORT_ROOT + "/traces")
                                 .hasAnyRole("ADMIN", "OPERATOR")
