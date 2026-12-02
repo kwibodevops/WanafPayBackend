@@ -116,6 +116,19 @@ public class WalletService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Hold releaseHold(UUID customerId, UUID holdId) {
         UUID wallet = activeWallet(customerId, true);
+        boolean pendingFunding = jdbc.sql("""
+                SELECT EXISTS (
+                    SELECT 1 FROM wallet_funding_operations f
+                    JOIN partner_simulator_operations p ON p.id = f.partner_reference
+                    JOIN ledger.wallet_holds h ON h.id = f.hold_id
+                    WHERE h.id = :hold AND h.wallet_reference = :wallet
+                      AND h.status = 'ACTIVE' AND p.status <> 'FAILED'
+                )
+                """).param("hold", holdId).param("wallet", wallet).query(Boolean.class).single();
+        if (pendingFunding) {
+            throw problem(HttpStatus.CONFLICT, "FUNDING_HOLD_NOT_RELEASABLE",
+                    "A managed cash-out hold can be released only after the partner confirms failure.");
+        }
         var updated = jdbc.sql("""
                 UPDATE ledger.wallet_holds SET status = 'RELEASED', closed_at = clock_timestamp()
                 WHERE id = :id AND wallet_reference = :wallet AND status = 'ACTIVE'
