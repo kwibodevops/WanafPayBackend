@@ -94,13 +94,18 @@ public class LedgerPostingService {
         }
 
         Account walletAccount = Account.wallet(wallet.reference());
-        Account clearing = merchantId == null
-                ? new Account("CLEARING", "PARTNER_CLEARING", null, null)
-                : new Account("MERCHANT:" + merchantId, "MERCHANT_PAYABLE", null, merchantId);
+        Account clearing;
+        if (event.movement().adjustment()) {
+            clearing = new Account("ADJUSTMENT_CLEARING", "ADJUSTMENT_CLEARING", null, null);
+        } else if (merchantId == null) {
+            clearing = new Account("CLEARING", "PARTNER_CLEARING", null, null);
+        } else {
+            clearing = new Account("MERCHANT:" + merchantId, "MERCHANT_PAYABLE", null, merchantId);
+        }
         Account debit = event.movement().creditsWallet() ? clearing : walletAccount;
         Account credit = switch (event.movement()) {
-            case TOP_UP, XBR_RECEIVE, XBR_RETURN_CREDIT, MERCHANT_REFUND -> walletAccount;
-            case CASH_OUT, XBR_SEND, XBR_RETURN_DEBIT, MERCHANT_PAYMENT -> clearing;
+            case TOP_UP, XBR_RECEIVE, XBR_RETURN_CREDIT, MERCHANT_REFUND, ADJUSTMENT_CREDIT -> walletAccount;
+            case CASH_OUT, XBR_SEND, XBR_RETURN_DEBIT, MERCHANT_PAYMENT, ADJUSTMENT_DEBIT -> clearing;
             case MERCHANT_PAYOUT -> throw new IllegalArgumentException("Use the merchant payout posting method");
             case DOMESTIC_TRANSFER -> Account.wallet(recipientReference);
         };
@@ -224,7 +229,7 @@ public class LedgerPostingService {
         if (event.customerId() == null || event.movement() == null || event.amountMinor() == null
                 || event.amountMinor() <= 0 || event.partnerEventReference() == null
                 || (event.movement().creditsWallet() && event.holdId() != null)
-                || ((event.movement() == Movement.XBR_SEND || event.movement() == Movement.MERCHANT_PAYMENT)
+                || ((event.movement() == Movement.XBR_SEND || event.movement() == Movement.MERCHANT_PAYMENT || event.movement() == Movement.ADJUSTMENT_DEBIT)
                     && event.holdId() == null)
                 || (event.movement() == Movement.XBR_RETURN_DEBIT && event.holdId() != null)
                 || !event.partnerEventReference().matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
@@ -242,10 +247,14 @@ public class LedgerPostingService {
     }
 
     public enum Movement {
-        TOP_UP, CASH_OUT, DOMESTIC_TRANSFER, XBR_SEND, XBR_RECEIVE, XBR_RETURN_DEBIT, XBR_RETURN_CREDIT, MERCHANT_PAYMENT, MERCHANT_REFUND, MERCHANT_PAYOUT;
+        TOP_UP, CASH_OUT, DOMESTIC_TRANSFER, XBR_SEND, XBR_RECEIVE, XBR_RETURN_DEBIT, XBR_RETURN_CREDIT, MERCHANT_PAYMENT, MERCHANT_REFUND, MERCHANT_PAYOUT, ADJUSTMENT_CREDIT, ADJUSTMENT_DEBIT;
 
         boolean creditsWallet() {
-            return this == TOP_UP || this == XBR_RECEIVE || this == XBR_RETURN_CREDIT || this == MERCHANT_REFUND;
+            return this == TOP_UP || this == XBR_RECEIVE || this == XBR_RETURN_CREDIT || this == MERCHANT_REFUND || this == ADJUSTMENT_CREDIT;
+        }
+
+        boolean adjustment() {
+            return this == ADJUSTMENT_CREDIT || this == ADJUSTMENT_DEBIT;
         }
 
         boolean merchantMovement() {
