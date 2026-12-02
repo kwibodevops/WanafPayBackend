@@ -1259,6 +1259,230 @@ paths:
           type: integer
           minimum: 0
           default: 0
+  /v1/admin/partners/simulator/operations:
+    post:
+      operationId: submitPartnerSimulation
+      summary: Submit a simulated domestic partner operation
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current simulator operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerSimulationResult'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Partner operation unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Wallet, request or final status conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerSimulationSubmission'
+      parameters:
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+  /v1/admin/partners/simulator/operations/{partner}/{reference}:
+    get:
+      operationId: inquirePartnerSimulation
+      summary: Check a simulated partner status
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current simulator operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerSimulationResult'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Partner operation unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Wallet, request or final status conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: partner
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - SELCOM
+          - UAE_PARTNER
+      - name: reference
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /v1/admin/partners/simulator/operations/{partner}/{reference}/outcome:
+    post:
+      operationId: resolvePartnerSimulation
+      summary: Set a simulated terminal partner outcome
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current simulator operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerSimulationResult'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Partner operation unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Wallet, request or final status conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerSimulationOutcome'
+      parameters:
+      - name: partner
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - SELCOM
+          - UAE_PARTNER
+      - name: reference
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
 components:
   responses:
     InternalError:
@@ -2010,3 +2234,110 @@ components:
       required:
       - requestReference
       - amountMinor
+    PartnerSimulationSubmission:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        recipientCustomerId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Required for DOMESTIC_TRANSFER.
+        operation:
+          type: string
+          enum:
+          - TOP_UP
+          - CASH_OUT
+          - DOMESTIC_TRANSFER
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+      required:
+      - customerId
+      - operation
+      - requestReference
+      - amountMinor
+    PartnerSimulationCommand:
+      type: object
+      properties:
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        operation:
+          type: string
+          enum:
+          - TOP_UP
+          - CASH_OUT
+          - DOMESTIC_TRANSFER
+        walletReference:
+          type: string
+          format: uuid
+        recipientWalletReference:
+          type: string
+          format: uuid
+          nullable: true
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+      required:
+      - requestReference
+      - operation
+      - walletReference
+      - recipientWalletReference
+      - amountMinor
+    PartnerSimulationOutcome:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - CONFIRMED
+          - FAILED
+      required:
+      - status
+    PartnerSimulationResult:
+      type: object
+      properties:
+        partnerReference:
+          type: string
+          format: uuid
+        partner:
+          type: string
+          enum:
+          - SELCOM
+          - UAE_PARTNER
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        command:
+          $ref: '#/components/schemas/PartnerSimulationCommand'
+        status:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - FAILED
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - partnerReference
+      - partner
+      - currencyCode
+      - command
+      - status
+      - createdAt
+      - resolvedAt

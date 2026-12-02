@@ -19,3 +19,5 @@ wanafpay-backen
 #     --server.address=127.0.0.1 \
 #     --server.port=8081 \
 #     --spring.profiles.active=local-auth,local-otp,local-onboarding,local-ledger
+
+#  mvn clean package bash start.sh
