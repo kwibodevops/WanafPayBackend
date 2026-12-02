@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.wanafpay.backend.crossborder.CrossBorderTransferService.AttemptStatus;
 import com.wanafpay.backend.crossborder.CrossBorderTransferService.Purpose;
+import com.wanafpay.backend.crossborder.CrossBorderTransferService.SettlementRequest;
 import com.wanafpay.backend.crossborder.CrossBorderTransferService.TransferView;
 
 @RestController
@@ -53,7 +54,7 @@ public class CrossBorderTransferController {
             @PathVariable("transferId") UUID transferId, @PathVariable("attemptId") UUID attemptId,
             @RequestBody OutcomeRequest request) {
         requireSimulator();
-        return result(transfers.setOutcome(customerId, transferId, attemptId, request.status()));
+        return result(transfers.setOutcome(customerId, transferId, attemptId, request.status(), request.sendingPartnerReference()));
     }
 
     @PostMapping(path = "/{transferId}/fallback", headers = "X-WanafPay-Simulator=true")
@@ -70,6 +71,14 @@ public class CrossBorderTransferController {
         return result(transfers.closeFailed(customerId, transferId));
     }
 
+    @PostMapping(path = "/{transferId}/settlements", consumes = MediaType.APPLICATION_JSON_VALUE,
+            headers = "X-WanafPay-Simulator=true")
+    public ResponseEntity<TransferView> settle(@PathVariable("customerId") UUID customerId,
+            @PathVariable("transferId") UUID transferId, @RequestBody SettlementRequest request, Principal principal) {
+        requireSimulator();
+        return result(transfers.settle(customerId, transferId, request, principal.getName()));
+    }
+
     private void requireSimulator() {
         String address = environment.getProperty("server.address", "");
         if (!environment.acceptsProfiles(Profiles.of("local-ledger"))
@@ -84,5 +93,5 @@ public class CrossBorderTransferController {
     }
 
     public record SubmitRequest(UUID quoteId, String requestReference, Purpose purposeCode, boolean acceptedQuote) {}
-    public record OutcomeRequest(AttemptStatus status) {}
+    public record OutcomeRequest(AttemptStatus status, String sendingPartnerReference) {}
 }
