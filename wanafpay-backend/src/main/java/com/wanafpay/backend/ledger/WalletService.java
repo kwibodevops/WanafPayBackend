@@ -169,7 +169,7 @@ public class WalletService {
                 SELECT id, type, status, direction, amount_minor, occurred_at
                 FROM (
                     SELECT j.id, j.movement AS type, 'POSTED' AS status,
-                        CASE WHEN j.movement IN ('TOP_UP', 'XBR_RECEIVE', 'XBR_RETURN_CREDIT', 'MERCHANT_REFUND') OR j.recipient_wallet_reference = :wallet
+                        CASE WHEN j.movement IN ('TOP_UP', 'XBR_RECEIVE', 'XBR_RETURN_CREDIT', 'MERCHANT_REFUND', 'ADJUSTMENT_CREDIT') OR j.recipient_wallet_reference = :wallet
                              THEN 'IN' ELSE 'OUT' END AS direction, j.amount_minor, j.posted_at AS occurred_at
                     FROM ledger.journals j
                     WHERE j.wallet_reference = :wallet OR j.recipient_wallet_reference = :wallet
