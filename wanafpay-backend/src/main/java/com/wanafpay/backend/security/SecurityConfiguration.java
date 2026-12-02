@@ -50,6 +50,9 @@ public class SecurityConfiguration {
         if (env.acceptsProfiles(Profiles.of("local-auth"))) {
             addLocalUser(users, env, encoder, "admin", "ADMIN", "WANAFPAY_ADMIN_PASSWORD");
             addLocalUser(users, env, encoder, "operator", "OPERATOR", "WANAFPAY_OPERATOR_PASSWORD");
+            if (env.containsProperty("WANAFPAY_MERCHANT_STAFF_PASSWORD")) {
+                addLocalUser(users, env, encoder, "merchant-staff", "MERCHANT_USER", "WANAFPAY_MERCHANT_STAFF_PASSWORD");
+            }
         }
         return users;
     }
@@ -132,6 +135,20 @@ public class SecurityConfiguration {
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, CROSS_BORDER_PATH + "/{transferId}/settlements")
     };
 
+    private static final String MERCHANT_PATH = "/v1/merchants/{merchantId}";
+    private static final RequestMatcher[] MERCHANT_ADMIN_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/merchants"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/kyb/decision"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                MERCHANT_PATH + "/payout/changes/{changeId}/decision")
+    };
+    private static final RequestMatcher[] MERCHANT_OWNER_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/branches"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/staff"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/staff/{username}/revoke"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/payout/changes")
+    };
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -154,7 +171,9 @@ public class SecurityConfiguration {
                         .ignoringRequestMatchers(PARTNER_SIMULATION_POSTS)
                         .ignoringRequestMatchers(FUNDING_POSTS)
                         .ignoringRequestMatchers(FX_QUOTE_POST)
-                        .ignoringRequestMatchers(CROSS_BORDER_POSTS))
+                        .ignoringRequestMatchers(CROSS_BORDER_POSTS)
+                        .ignoringRequestMatchers(MERCHANT_ADMIN_POSTS)
+                        .ignoringRequestMatchers(MERCHANT_OWNER_POSTS))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -172,6 +191,13 @@ public class SecurityConfiguration {
                         .requestMatchers(FUNDING_POSTS).hasRole("ADMIN")
                         .requestMatchers(FX_QUOTE_POST).hasRole("ADMIN")
                         .requestMatchers(CROSS_BORDER_POSTS).hasRole("ADMIN")
+                        .requestMatchers(MERCHANT_ADMIN_POSTS).hasRole("ADMIN")
+                        .requestMatchers(MERCHANT_OWNER_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
+                        .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/kyb/evidence",
+                                MERCHANT_PATH + "/payout/changes/{changeId}/evidence").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, MERCHANT_PATH, MERCHANT_PATH + "/branches",
+                                MERCHANT_PATH + "/staff", MERCHANT_PATH + "/payout",
+                                MERCHANT_PATH + "/payout/history").hasAnyRole("ADMIN", "OPERATOR", "MERCHANT_USER")
                         .requestMatchers(HttpMethod.GET, CROSS_BORDER_PATH + "/{transferId}").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, FX_QUOTE_PATH + "/{quoteId}",
                                 FX_QUOTE_PATH + "/{quoteId}/validate").hasRole("ADMIN")
