@@ -2135,6 +2135,391 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /v1/admin/customers/{customerId}/transfers/cross-border:
+    post:
+      operationId: submitCrossBorderTransfer
+      summary: Approve a quote and submit a simulated direct transfer
+      security:
+      - onboardingAdminBasic: []
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      responses:
+        '200':
+          description: Saved simulator transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossBorderTransferView'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Quote, transfer or attempt unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Quote, policy, funds or state conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrossBorderTransferRequest'
+  /v1/admin/customers/{customerId}/transfers/cross-border/{transferId}:
+    get:
+      operationId: getCrossBorderTransfer
+      summary: Read transfer and all route attempts
+      security:
+      - onboardingAdminBasic: []
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: transferId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Saved simulator transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossBorderTransferView'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Quote, transfer or attempt unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Quote, policy, funds or state conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /v1/admin/customers/{customerId}/transfers/cross-border/{transferId}/attempts/{attemptId}/outcome:
+    post:
+      operationId: setCrossBorderAttemptOutcome
+      summary: Record simulator acceptance or definitive failure
+      security:
+      - onboardingAdminBasic: []
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: transferId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      responses:
+        '200':
+          description: Saved simulator transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossBorderTransferView'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Quote, transfer or attempt unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Quote, policy, funds or state conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrossBorderAttemptOutcome'
+  /v1/admin/customers/{customerId}/transfers/cross-border/{transferId}/fallback:
+    post:
+      operationId: useCrossBorderFallback
+      summary: Submit one TerraPay simulator attempt after direct failure
+      security:
+      - onboardingAdminBasic: []
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: transferId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      responses:
+        '200':
+          description: Saved simulator transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossBorderTransferView'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Quote, transfer or attempt unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Quote, policy, funds or state conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /v1/admin/customers/{customerId}/transfers/cross-border/{transferId}/close-failed:
+    post:
+      operationId: closeFailedCrossBorderTransfer
+      summary: Release the hold after a definitive failure if fallback will not be
+        used
+      security:
+      - onboardingAdminBasic: []
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: transferId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      responses:
+        '200':
+          description: Saved simulator transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossBorderTransferView'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Quote, transfer or attempt unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Quote, policy, funds or state conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 components:
   responses:
     InternalError:
@@ -3298,3 +3683,126 @@ components:
       - createdAt
       - expiresAt
       - status
+    CrossBorderTransferRequest:
+      type: object
+      properties:
+        quoteId:
+          type: string
+          format: uuid
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        purposeCode:
+          type: string
+          enum:
+          - FAMILY_SUPPORT
+          - PERSONAL_TRANSFER
+        acceptedQuote:
+          type: boolean
+          enum:
+          - true
+      required:
+      - quoteId
+      - requestReference
+      - purposeCode
+      - acceptedQuote
+    CrossBorderAttemptOutcome:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ACCEPTED
+          - FAILED
+      required:
+      - status
+    CrossBorderAttempt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        route:
+          type: string
+          enum:
+          - DIRECT
+          - TERRAPAY
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ACCEPTED
+          - FAILED
+        submittedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - route
+      - status
+      - submittedAt
+      - resolvedAt
+    CrossBorderTransfer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        quoteId:
+          type: string
+          format: uuid
+        senderCustomerId:
+          type: string
+          format: uuid
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        purposeCode:
+          type: string
+          enum:
+          - FAMILY_SUPPORT
+          - PERSONAL_TRANSFER
+        holdId:
+          type: string
+          format: uuid
+        consentRecordedBy:
+          type: string
+        consentRecordedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ACCEPTED
+          - FALLBACK_AVAILABLE
+          - FAILED
+      required:
+      - id
+      - quoteId
+      - senderCustomerId
+      - requestReference
+      - purposeCode
+      - holdId
+      - consentRecordedBy
+      - consentRecordedAt
+      - status
+    CrossBorderTransferView:
+      type: object
+      properties:
+        transfer:
+          $ref: '#/components/schemas/CrossBorderTransfer'
+        quote:
+          $ref: '#/components/schemas/CrossBorderFxQuote'
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/CrossBorderAttempt'
+      required:
+      - transfer
+      - quote
+      - attempts
