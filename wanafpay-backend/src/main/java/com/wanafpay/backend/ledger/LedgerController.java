@@ -38,11 +38,12 @@ public class LedgerController {
             throw LedgerPostingService.problem(HttpStatus.SERVICE_UNAVAILABLE, "LEDGER_SIMULATOR_DISABLED",
                     "The ledger simulator is unavailable in this environment.");
         }
-        if ((event.movement() != null && (event.movement().crossBorder() || event.movement().merchantMovement()))
+        if ((event.movement() != null && (event.movement().crossBorder() || event.movement().merchantMovement() || event.movement().adjustment()))
                 || (event.partnerEventReference() != null
                     && (event.partnerEventReference().startsWith("funding:")
                         || event.partnerEventReference().startsWith("xbr:")
-                        || event.partnerEventReference().startsWith("merchant:")))) {
+                        || event.partnerEventReference().startsWith("merchant:")
+                        || event.partnerEventReference().startsWith("adjustment:")))) {
             throw LedgerPostingService.problem(HttpStatus.BAD_REQUEST, "RESERVED_SIMULATOR_REFERENCE",
                     "Use the corresponding managed operation endpoint to record this event.");
         }
