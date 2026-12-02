@@ -176,6 +176,10 @@ public class SecurityConfiguration {
                 "/v1/admin/merchants/{merchantId}/developer/live-access/decision")
     };
 
+    private static final String RECONCILIATION_RUNS = "/v1/admin/reconciliation/runs";
+    private static final RequestMatcher RECONCILIATION_POST =
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, RECONCILIATION_RUNS);
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -205,7 +209,8 @@ public class SecurityConfiguration {
                         .ignoringRequestMatchers(CHECKOUT_MERCHANT_POSTS)
                         .ignoringRequestMatchers(SANDBOX_POST)
                         .ignoringRequestMatchers(MERCHANT_INTEGRATION_POSTS)
-                        .ignoringRequestMatchers(MERCHANT_INTEGRATION_ADMIN_POSTS))
+                        .ignoringRequestMatchers(MERCHANT_INTEGRATION_ADMIN_POSTS)
+                        .ignoringRequestMatchers(RECONCILIATION_POST))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -226,6 +231,9 @@ public class SecurityConfiguration {
                         .requestMatchers(MERCHANT_ADMIN_POSTS).hasRole("ADMIN")
                         .requestMatchers(CHECKOUT_CONFIRM_POST).hasRole("ADMIN")
                         .requestMatchers(MERCHANT_INTEGRATION_ADMIN_POSTS).hasRole("ADMIN")
+                        .requestMatchers(RECONCILIATION_POST).hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, RECONCILIATION_RUNS, RECONCILIATION_RUNS + "/{runId}",
+                                RECONCILIATION_RUNS + "/{runId}/items").hasRole("ADMIN")
                         .requestMatchers(MERCHANT_INTEGRATION_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
                         .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/settlements",
                                 MERCHANT_PATH + "/developer/credentials", MERCHANT_PATH + "/webhooks/events",
