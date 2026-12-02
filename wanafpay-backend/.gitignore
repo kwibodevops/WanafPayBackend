@@ -22,6 +22,8 @@ wanafpay-backen
 
 #  mvn clean package bash start.sh
 
+# WANAFPAY_DB_URL=jdbc:postgresql://localhost:5432/wanafpay_b8_test bash start.sh
+
 # adam@adam-HP-Envy-x360-2-in-1-Laptop-14-es1xxx:~/Downloads/Wanafpay/Backend/wanafpay-backend$ (
 #   set -e
 #   for operation in DOMESTIC_TRANSFER CROSS_BORDER_TRANSFER; do

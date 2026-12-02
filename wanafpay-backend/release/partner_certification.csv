@@ -1,0 +1,5 @@
+case_id,environment,route,scenario,source_partner,destination_partner,source_currency,destination_currency,was_executed,tested_at_utc,wanafpay_transfer_id,source_partner_reference,destination_partner_reference,source_debit_minor,fee_minor,destination_credit_minor,final_partner_status,source_journal_id,destination_journal_id,reconciliation_result,evidence_reference,confirmation_owner,confirmation_date,result
+CERT-01,PARTNER_SANDBOX,TZ to TZ,Domestic delivery,Selcom,Selcom,TZS,TZS,no,,,,,,,,,,,,,,,PENDING
+CERT-02,PARTNER_SANDBOX,AE to AE,Domestic delivery,UAE partner,UAE partner,AED,AED,no,,,,,,,,,,,,,,,PENDING
+CERT-03,PARTNER_SANDBOX,TZ to AE,Cross-border delivery,Selcom,UAE partner,TZS,AED,no,,,,,,,,,,,,,,,PENDING
+CERT-04,PARTNER_SANDBOX,AE to TZ,Cross-border delivery,UAE partner,Selcom,AED,TZS,no,,,,,,,,,,,,,,,PENDING
