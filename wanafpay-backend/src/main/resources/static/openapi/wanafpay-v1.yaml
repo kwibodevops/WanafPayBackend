@@ -1483,6 +1483,226 @@ paths:
           enum:
           - 'true'
           default: 'true'
+  /v1/admin/customers/{customerId}/funding:
+    post:
+      operationId: startWalletFunding
+      summary: Start a simulated wallet top-up or cash-out
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current wallet funding state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletFundingResult'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Customer or funding operation unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Insufficient funds, policy block or conflicting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletFundingRequest'
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+  /v1/admin/customers/{customerId}/funding/{fundingId}:
+    get:
+      operationId: getWalletFunding
+      summary: Read saved wallet funding status
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current wallet funding state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletFundingResult'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Customer or funding operation unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Insufficient funds, policy block or conflicting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fundingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /v1/admin/customers/{customerId}/funding/{fundingId}/reconcile:
+    post:
+      operationId: reconcileWalletFunding
+      summary: Apply a definitive simulator outcome
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current wallet funding state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletFundingResult'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Customer or funding operation unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Insufficient funds, policy block or conflicting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fundingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
 components:
   responses:
     InternalError:
@@ -2338,6 +2558,94 @@ components:
       - partner
       - currencyCode
       - command
+      - status
+      - createdAt
+      - resolvedAt
+    WalletFundingRequest:
+      type: object
+      properties:
+        operation:
+          type: string
+          enum:
+          - TOP_UP
+          - CASH_OUT
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+      required:
+      - operation
+      - requestReference
+      - amountMinor
+    WalletFundingResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        operation:
+          type: string
+          enum:
+          - TOP_UP
+          - CASH_OUT
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        partner:
+          type: string
+          enum:
+          - SELCOM
+          - UAE_PARTNER
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        partnerReference:
+          type: string
+          format: uuid
+        holdId:
+          type: string
+          format: uuid
+          nullable: true
+        journalId:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - FAILED
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - customerId
+      - requestReference
+      - operation
+      - amountMinor
+      - partner
+      - currencyCode
+      - partnerReference
+      - holdId
+      - journalId
       - status
       - createdAt
       - resolvedAt
