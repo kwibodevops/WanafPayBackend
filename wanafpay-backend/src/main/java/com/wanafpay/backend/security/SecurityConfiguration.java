@@ -149,6 +149,14 @@ public class SecurityConfiguration {
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/payout/changes")
     };
 
+    private static final RequestMatcher CHECKOUT_CONFIRM_POST =
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/admin/pay/{token}/confirm");
+    private static final RequestMatcher[] CHECKOUT_MERCHANT_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/payment-requests"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/payment-requests/{token}/revoke"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/payments/{paymentId}/refunds")
+    };
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -173,7 +181,9 @@ public class SecurityConfiguration {
                         .ignoringRequestMatchers(FX_QUOTE_POST)
                         .ignoringRequestMatchers(CROSS_BORDER_POSTS)
                         .ignoringRequestMatchers(MERCHANT_ADMIN_POSTS)
-                        .ignoringRequestMatchers(MERCHANT_OWNER_POSTS))
+                        .ignoringRequestMatchers(MERCHANT_OWNER_POSTS)
+                        .ignoringRequestMatchers(CHECKOUT_CONFIRM_POST)
+                        .ignoringRequestMatchers(CHECKOUT_MERCHANT_POSTS))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -192,6 +202,11 @@ public class SecurityConfiguration {
                         .requestMatchers(FX_QUOTE_POST).hasRole("ADMIN")
                         .requestMatchers(CROSS_BORDER_POSTS).hasRole("ADMIN")
                         .requestMatchers(MERCHANT_ADMIN_POSTS).hasRole("ADMIN")
+                        .requestMatchers(CHECKOUT_CONFIRM_POST).hasRole("ADMIN")
+                        .requestMatchers(CHECKOUT_MERCHANT_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
+                        .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/payments/{paymentId}")
+                                .hasAnyRole("OPERATOR", "MERCHANT_USER")
+                        .requestMatchers(HttpMethod.GET, "/v1/pay/{token}").permitAll()
                         .requestMatchers(MERCHANT_OWNER_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
                         .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/kyb/evidence",
                                 MERCHANT_PATH + "/payout/changes/{changeId}/evidence").hasRole("ADMIN")
