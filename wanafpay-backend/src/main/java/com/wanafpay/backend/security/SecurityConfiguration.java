@@ -128,7 +128,8 @@ public class SecurityConfiguration {
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, CROSS_BORDER_PATH + "/{transferId}/fallback"),
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, CROSS_BORDER_PATH + "/{transferId}/close-failed"),
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
-                CROSS_BORDER_PATH + "/{transferId}/attempts/{attemptId}/outcome")
+                CROSS_BORDER_PATH + "/{transferId}/attempts/{attemptId}/outcome"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, CROSS_BORDER_PATH + "/{transferId}/settlements")
     };
 
     @Bean
