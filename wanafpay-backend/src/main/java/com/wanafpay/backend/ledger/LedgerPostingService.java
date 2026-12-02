@@ -81,10 +81,10 @@ public class LedgerPostingService {
 
         Account walletAccount = Account.wallet(wallet.reference());
         Account clearing = new Account("CLEARING", "PARTNER_CLEARING", null);
-        Account debit = event.movement() == Movement.TOP_UP ? clearing : walletAccount;
+        Account debit = event.movement().creditsWallet() ? clearing : walletAccount;
         Account credit = switch (event.movement()) {
-            case TOP_UP -> walletAccount;
-            case CASH_OUT -> clearing;
+            case TOP_UP, XBR_RECEIVE, XBR_RETURN_CREDIT -> walletAccount;
+            case CASH_OUT, XBR_SEND, XBR_RETURN_DEBIT -> clearing;
             case DOMESTIC_TRANSFER -> Account.wallet(recipientReference);
         };
         UUID debitId;
@@ -183,7 +183,9 @@ public class LedgerPostingService {
     private static void validate(Confirmation event) {
         if (event.customerId() == null || event.movement() == null || event.amountMinor() == null
                 || event.amountMinor() <= 0 || event.partnerEventReference() == null
-                || (event.movement() == Movement.TOP_UP && event.holdId() != null)
+                || (event.movement().creditsWallet() && event.holdId() != null)
+                || (event.movement() == Movement.XBR_SEND && event.holdId() == null)
+                || (event.movement() == Movement.XBR_RETURN_DEBIT && event.holdId() != null)
                 || !event.partnerEventReference().matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
                 || (event.recipientCustomerId() != null) != (event.movement() == Movement.DOMESTIC_TRANSFER)) {
             throw problem(HttpStatus.BAD_REQUEST, "INVALID_LEDGER_EVENT",
@@ -198,7 +200,17 @@ public class LedgerPostingService {
         return new ErrorResponseException(status, body, null);
     }
 
-    public enum Movement { TOP_UP, CASH_OUT, DOMESTIC_TRANSFER }
+    public enum Movement {
+        TOP_UP, CASH_OUT, DOMESTIC_TRANSFER, XBR_SEND, XBR_RECEIVE, XBR_RETURN_DEBIT, XBR_RETURN_CREDIT;
+
+        boolean creditsWallet() {
+            return this == TOP_UP || this == XBR_RECEIVE || this == XBR_RETURN_CREDIT;
+        }
+
+        boolean crossBorder() {
+            return this == XBR_SEND || this == XBR_RECEIVE || this == XBR_RETURN_DEBIT || this == XBR_RETURN_CREDIT;
+        }
+    }
 
     public record Confirmation(UUID customerId, UUID recipientCustomerId, Movement movement,
             String partnerEventReference, Long amountMinor, UUID holdId) {}
