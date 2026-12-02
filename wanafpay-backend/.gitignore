@@ -51,3 +51,9 @@ wanafpay-backen
 # RUN SIMULATOR AE -> TZ
 # PASS SIMULATOR AE -> TZ transfer=7ccc4f03-6780-4ec5-a5c1-72b70c48e3ff sending_reference=b81-e37ce6ca91dd4c1ea6cf62aa2f4094e6 receiving_reference=b81-4ccc310bfa5d472d8ede5400d2174253 debit=11 AED credit=7000 TZS (minor units)
 # adam@adam-HP-Envy-x360-2-in-1-Laptop-14-es1xxx:~/Downloads/Wanafpay/Backend/wanafpay-backend$ 
+
+# chmod 600 .env
+# set -a
+# source ./.env
+# set +a
+# bash start.sh
