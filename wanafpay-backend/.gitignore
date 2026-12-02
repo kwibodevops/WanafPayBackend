@@ -21,3 +21,31 @@ read -rsp 'PostgreSQL password for wanafpay: ' WANAFPAY_DB_PASSWORD; echo
 #     --spring.profiles.active=local-auth,local-otp,local-onboarding,local-ledger
 
 #  mvn clean package bash start.sh
+
+# adam@adam-HP-Envy-x360-2-in-1-Laptop-14-es1xxx:~/Downloads/Wanafpay/Backend/wanafpay-backend$ (
+#   set -e
+#   for operation in DOMESTIC_TRANSFER CROSS_BORDER_TRANSFER; do
+#     curl --fail-with-body --silent --show-error --user admin \
+#       -H 'Content-Type: application/json' \
+#       -H 'X-WanafPay-Risk: true' \
+#       --data "{\"operation\":\"$operation\",\"maxAmountMinor\":50}" \
+#       http://127.0.0.1:8081/v1/admin/risk/limits/AE
+#     echo
+#   done
+
+#   python3 scripts/verify_b8_routes.py --test-db
+# )
+# Enter host password for user 'admin':
+# {"version":5,"countryCode":"AE","currencyCode":"AED","operation":"DOMESTIC_TRANSFER","maxAmountMinor":50,"reviewFromMinor":null,"createdBy":"admin","createdAt":"2026-12-02T13:16:38.306645Z"}
+# Enter host password for user 'admin':
+# \{"version":6,"countryCode":"AE","currencyCode":"AED","operation":"CROSS_BORDER_TRANSFER","maxAmountMinor":50,"reviewFromMinor":null,"createdBy":"admin","createdAt":"2026-12-02T13:16:44.665919Z"}
+# Local WanafPay admin password: 
+# RUN SIMULATOR TZ -> TZ
+# PASS SIMULATOR TZ -> TZ transfer=0afdadd4-ec74-49b5-9dac-db81c6fd7b51 simulator_reference=fb2b2e92-52d5-4d03-9451-8f9522cc48cb journal=83baee7c-fed8-473d-bb4e-d010e08cd887
+# RUN SIMULATOR AE -> AE
+# PASS SIMULATOR AE -> AE transfer=8393be11-32e1-472d-810d-9756831d857f simulator_reference=bbbe8208-cbaa-47f3-aefc-461c913e3cb8 journal=2d475beb-7968-4f91-a6e3-e2d870c00d1d
+# RUN SIMULATOR TZ -> AE
+# PASS SIMULATOR TZ -> AE transfer=dabcd3a2-be3d-4733-b2c0-c5c6f6bea12e sending_reference=b81-21dac968ff4346d98ce37c38a0e952e0 receiving_reference=b81-c3f30d1398bb4dc6ad61f1b4e8ce7fc9 debit=7070 TZS credit=10 AED (minor units)
+# RUN SIMULATOR AE -> TZ
+# PASS SIMULATOR AE -> TZ transfer=7ccc4f03-6780-4ec5-a5c1-72b70c48e3ff sending_reference=b81-e37ce6ca91dd4c1ea6cf62aa2f4094e6 receiving_reference=b81-4ccc310bfa5d472d8ede5400d2174253 debit=11 AED credit=7000 TZS (minor units)
+# adam@adam-HP-Envy-x360-2-in-1-Laptop-14-es1xxx:~/Downloads/Wanafpay/Backend/wanafpay-backend$ 
