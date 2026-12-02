@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/v1/admin/customers/{customerId}/funding")
+@RequestMapping("/v1/admin/customers/{customerId}")
 public class WalletFundingController {
 
     private final WalletFundingService funding;
@@ -28,7 +28,7 @@ public class WalletFundingController {
         this.environment = environment;
     }
 
-    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, headers = "X-WanafPay-Simulator=true")
+    @PostMapping(path = "/funding", consumes = MediaType.APPLICATION_JSON_VALUE, headers = "X-WanafPay-Simulator=true")
     public ResponseEntity<WalletFundingService.Funding> start(@PathVariable("customerId") UUID customerId,
             @RequestBody StartRequest request) {
         requireSimulator();
@@ -36,19 +36,43 @@ public class WalletFundingController {
                 funding.start(customerId, request.operation(), request.requestReference(), request.amountMinor()));
     }
 
-    @GetMapping("/{fundingId}")
+    @GetMapping("/funding/{fundingId}")
     public ResponseEntity<WalletFundingService.Funding> status(@PathVariable("customerId") UUID customerId,
             @PathVariable("fundingId") UUID fundingId) {
         requireSimulator();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(funding.status(customerId, fundingId));
     }
 
-    @PostMapping(path = "/{fundingId}/reconcile", headers = "X-WanafPay-Simulator=true")
+    @PostMapping(path = "/funding/{fundingId}/reconcile", headers = "X-WanafPay-Simulator=true")
     public ResponseEntity<WalletFundingService.Funding> reconcile(@PathVariable("customerId") UUID customerId,
             @PathVariable("fundingId") UUID fundingId, Principal principal) {
         requireSimulator();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
                 funding.reconcile(customerId, fundingId, principal.getName()));
+    }
+
+    @PostMapping(path = "/transfers/domestic", consumes = MediaType.APPLICATION_JSON_VALUE,
+            headers = "X-WanafPay-Simulator=true")
+    public ResponseEntity<WalletFundingService.Funding> startDomestic(@PathVariable("customerId") UUID customerId,
+            @RequestBody DomesticRequest request) {
+        requireSimulator();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(funding.startDomestic(customerId,
+                request.recipientCustomerId(), request.requestReference(), request.amountMinor()));
+    }
+
+    @GetMapping("/transfers/domestic/{transferId}")
+    public ResponseEntity<WalletFundingService.Funding> domesticStatus(@PathVariable("customerId") UUID customerId,
+            @PathVariable("transferId") UUID transferId) {
+        requireSimulator();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(funding.domesticStatus(customerId, transferId));
+    }
+
+    @PostMapping(path = "/transfers/domestic/{transferId}/reconcile", headers = "X-WanafPay-Simulator=true")
+    public ResponseEntity<WalletFundingService.Funding> reconcileDomestic(@PathVariable("customerId") UUID customerId,
+            @PathVariable("transferId") UUID transferId, Principal principal) {
+        requireSimulator();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+                funding.reconcileDomestic(customerId, transferId, principal.getName()));
     }
 
     private void requireSimulator() {
@@ -59,6 +83,8 @@ public class WalletFundingController {
                     "Wallet funding simulation is unavailable in this environment.");
         }
     }
+
+    public record DomesticRequest(UUID recipientCustomerId, String requestReference, Long amountMinor) {}
 
     public record StartRequest(WalletFundingService.Operation operation, String requestReference, Long amountMinor) {}
 }
