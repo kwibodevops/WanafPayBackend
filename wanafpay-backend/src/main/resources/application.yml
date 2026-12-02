@@ -5,6 +5,11 @@ springdoc:
 spring:
   application:
     name: wanafpay-backend
+  mail:
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   datasource:
     url: ${WANAFPAY_DB_URL:jdbc:postgresql://localhost:5432/wanafpay}
     username: ${WANAFPAY_DB_USER:wanafpay}
