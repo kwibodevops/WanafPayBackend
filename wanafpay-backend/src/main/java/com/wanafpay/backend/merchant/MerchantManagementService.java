@@ -10,7 +10,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.ErrorResponseException;
@@ -30,10 +31,11 @@ public class MerchantManagementService {
             """;
 
     private final JdbcClient jdbc;
-    private final InMemoryUserDetailsManager users;
+    private final UserDetailsService users;
     private final BCryptPasswordEncoder passwords;
 
-    public MerchantManagementService(JdbcClient jdbc, InMemoryUserDetailsManager users, BCryptPasswordEncoder passwords) {
+    public MerchantManagementService(JdbcClient jdbc,
+            @Qualifier("merchantAndStaffUsers") UserDetailsService users, BCryptPasswordEncoder passwords) {
         this.jdbc = jdbc;
         this.users = users;
         this.passwords = passwords;
@@ -51,7 +53,8 @@ public class MerchantManagementService {
         requireOpaqueRef(request.businessEvidenceRef());
         requireOpaqueRef(request.ownershipEvidenceRef());
         requireOpaqueRef(request.settlementEvidenceRef());
-        String owner = localMerchantUser(request.ownerUsername());
+        String owner = actor.equals(request.ownerUsername()) && actor.contains("@")
+                ? actor : localMerchantUser(request.ownerUsername());
 
         Merchant merchant = jdbc.sql("""
                 INSERT INTO merchants (id, country_code, legal_name, registration_number,
@@ -186,7 +189,7 @@ public class MerchantManagementService {
     @Transactional(readOnly = true)
     public PayoutSettings payout(UUID id, String actor, boolean platformAdmin) {
         Merchant merchant = find(id, false);
-        if (!platformAdmin && membership(id, actor).role() == StaffRole.CASHIER) {
+        if (!platformAdmin && !java.util.Set.of(StaffRole.OWNER, StaffRole.FINANCE).contains(membership(id, actor).role())) {
             throw denied();
         }
         PayoutChange effective = payoutByStatus(id, "APPROVED");
@@ -197,7 +200,7 @@ public class MerchantManagementService {
     @Transactional(readOnly = true)
     public List<PayoutChange> payoutHistory(UUID id, String actor, boolean platformAdmin) {
         find(id, false);
-        if (!platformAdmin && membership(id, actor).role() == StaffRole.CASHIER) {
+        if (!platformAdmin && !java.util.Set.of(StaffRole.OWNER, StaffRole.FINANCE).contains(membership(id, actor).role())) {
             throw denied();
         }
         return jdbc.sql("SELECT " + PAYOUT_FIELDS + """
@@ -296,9 +299,13 @@ public class MerchantManagementService {
             throw problem(HttpStatus.BAD_REQUEST, "MERCHANT_USER_UNAVAILABLE", "Choose an available local merchant user.");
         }
         String normalized = username.toLowerCase(Locale.ROOT);
-        if (!users.userExists(normalized) || users.loadUserByUsername(normalized).getAuthorities().stream()
+        try {
+            if (users.loadUserByUsername(normalized).getAuthorities().stream()
                 .noneMatch(authority -> "ROLE_OPERATOR".equals(authority.getAuthority())
                         || "ROLE_MERCHANT_USER".equals(authority.getAuthority()))) {
+                throw new org.springframework.security.core.userdetails.UsernameNotFoundException(normalized);
+            }
+        } catch (org.springframework.security.core.userdetails.UsernameNotFoundException exception) {
             throw problem(HttpStatus.BAD_REQUEST, "MERCHANT_USER_UNAVAILABLE", "Choose an available local merchant user.");
         }
         return normalized;
@@ -354,7 +361,7 @@ public class MerchantManagementService {
 
     public enum KybStatus { SUBMITTED, APPROVED, REJECTED }
     public enum Decision { APPROVED, REJECTED }
-    public enum StaffRole { OWNER, FINANCE, CASHIER }
+    public enum StaffRole { OWNER, FINANCE, CASHIER, DEVELOPER, SUPPORT }
     public enum PayoutRail { BANK, MOBILE_MONEY }
     public enum PayoutSchedule { MANUAL, DAILY }
 
