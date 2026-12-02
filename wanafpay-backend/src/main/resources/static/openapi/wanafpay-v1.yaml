@@ -1703,6 +1703,226 @@ paths:
           enum:
           - 'true'
           default: 'true'
+  /v1/admin/customers/{customerId}/transfers/domestic:
+    post:
+      operationId: startDomesticTransfer
+      summary: Start a simulated domestic wallet transfer
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current wallet funding state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomesticTransferResult'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Customer or funding operation unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Insufficient funds, policy block or conflicting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DomesticTransferRequest'
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+  /v1/admin/customers/{customerId}/transfers/domestic/{transferId}:
+    get:
+      operationId: getDomesticTransfer
+      summary: Read saved domestic transfer status
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current wallet funding state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomesticTransferResult'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Customer or funding operation unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Insufficient funds, policy block or conflicting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: transferId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /v1/admin/customers/{customerId}/transfers/domestic/{transferId}/reconcile:
+    post:
+      operationId: reconcileDomesticTransfer
+      summary: Apply a definitive domestic transfer outcome
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current wallet funding state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomesticTransferResult'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Customer or funding operation unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Insufficient funds, policy block or conflicting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: transferId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
 components:
   responses:
     InternalError:
@@ -2649,3 +2869,92 @@ components:
       - status
       - createdAt
       - resolvedAt
+    DomesticTransferRequest:
+      type: object
+      properties:
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        recipientCustomerId:
+          type: string
+          format: uuid
+      required:
+      - requestReference
+      - amountMinor
+      - recipientCustomerId
+    DomesticTransferResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        operation:
+          type: string
+          enum:
+          - DOMESTIC_TRANSFER
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        partner:
+          type: string
+          enum:
+          - SELCOM
+          - UAE_PARTNER
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        partnerReference:
+          type: string
+          format: uuid
+        holdId:
+          type: string
+          format: uuid
+          nullable: true
+        journalId:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - FAILED
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        recipientCustomerId:
+          type: string
+          format: uuid
+      required:
+      - id
+      - customerId
+      - requestReference
+      - operation
+      - amountMinor
+      - partner
+      - currencyCode
+      - partnerReference
+      - holdId
+      - journalId
+      - status
+      - createdAt
+      - resolvedAt
+      - recipientCustomerId
