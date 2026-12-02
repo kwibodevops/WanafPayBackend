@@ -3577,6 +3577,445 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MerchantDecisionRequest'
+  /v1/merchants/{merchantId}/payment-requests:
+    post:
+      operationId: createMerchantPaymentRequest
+      summary: Create checkout, QR, payment link or invoice
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current checkout result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutRequestView'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment, eligibility, balance or request conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutCreateRequest'
+  /v1/merchants/{merchantId}/payment-requests/{token}/revoke:
+    post:
+      operationId: revokeMerchantPaymentRequest
+      summary: Revoke a payment request
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current checkout result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutRequestView'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment, eligibility, balance or request conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /v1/pay/{token}:
+    get:
+      operationId: previewMerchantPaymentRequest
+      summary: Preview merchant, price and payment status
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security: []
+      responses:
+        '200':
+          description: Current checkout result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutPublicView'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment, eligibility, balance or request conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /v1/admin/pay/{token}/confirm:
+    post:
+      operationId: confirmSimulatedMerchantPayment
+      summary: Confirm a test wallet or pocket payment
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current checkout result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutPaymentView'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment, eligibility, balance or request conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutConfirmRequest'
+  /v1/merchants/{merchantId}/payments/{paymentId}:
+    get:
+      operationId: readMerchantPayment
+      summary: Read a receipt and refund history
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current checkout result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutPaymentView'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment, eligibility, balance or request conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /v1/merchants/{merchantId}/payments/{paymentId}/refunds:
+    post:
+      operationId: refundMerchantPayment
+      summary: Refund all or part of a payment
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Current checkout result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutRefund'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Access denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment, eligibility, balance or request conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRefundRequest'
 components:
   responses:
     InternalError:
@@ -4074,6 +4513,8 @@ components:
           - XBR_RECEIVE
           - XBR_RETURN_DEBIT
           - XBR_RETURN_CREDIT
+          - MERCHANT_PAYMENT
+          - MERCHANT_REFUND
         walletReference:
           type: string
           format: uuid
@@ -4088,6 +4529,10 @@ components:
         postedAt:
           type: string
           format: date-time
+        merchantId:
+          type: string
+          format: uuid
+          nullable: true
       required:
       - id
       - mode
@@ -4109,6 +4554,7 @@ components:
           enum:
           - PARTNER_CLEARING
           - CUSTOMER_WALLET
+          - MERCHANT_PAYABLE
         side:
           type: string
           enum:
@@ -4266,6 +4712,8 @@ components:
           - XBR_RECEIVE
           - XBR_RETURN_DEBIT
           - XBR_RETURN_CREDIT
+          - MERCHANT_PAYMENT
+          - MERCHANT_REFUND
         status:
           type: string
           enum:
@@ -5267,3 +5715,386 @@ components:
           pattern: ^ref_[A-Za-z0-9][A-Za-z0-9_-]{3,95}$
       required:
       - destinationRef
+    CheckoutCreateRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - CHECKOUT
+          - STATIC_QR
+          - DYNAMIC_QR
+          - PAYMENT_LINK
+          - INVOICE
+        description:
+          type: string
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        minAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        maxAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        dueAt:
+          type: string
+          format: date-time
+          nullable: true
+        orderReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        branchId:
+          type: string
+          format: uuid
+          nullable: true
+        reusable:
+          type: boolean
+          default: false
+      required:
+      - kind
+      - description
+      - orderReference
+    CheckoutSavedRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - CHECKOUT
+          - STATIC_QR
+          - DYNAMIC_QR
+          - PAYMENT_LINK
+          - INVOICE
+        description:
+          type: string
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        minAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        maxAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        dueAt:
+          type: string
+          format: date-time
+          nullable: true
+        orderReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        branchId:
+          type: string
+          format: uuid
+          nullable: true
+        reusable:
+          type: boolean
+          default: false
+        id:
+          type: string
+          format: uuid
+        merchantId:
+          type: string
+          format: uuid
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        createdAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - kind
+      - description
+      - amountMinor
+      - minAmountMinor
+      - maxAmountMinor
+      - expiresAt
+      - dueAt
+      - orderReference
+      - branchId
+      - reusable
+      - id
+      - merchantId
+      - currencyCode
+      - createdAt
+      - revokedAt
+    CheckoutRequestView:
+      type: object
+      properties:
+        request:
+          $ref: '#/components/schemas/CheckoutSavedRequest'
+        merchantName:
+          type: string
+        status:
+          type: string
+          enum:
+          - OPEN
+          - PAID
+          - EXPIRED
+          - REVOKED
+          - UNAVAILABLE
+        paymentCount:
+          type: integer
+          format: int64
+          minimum: 0
+        checkoutPath:
+          type: string
+        qrPayload:
+          type: string
+          nullable: true
+      required:
+      - request
+      - merchantName
+      - status
+      - paymentCount
+      - checkoutPath
+      - qrPayload
+    CheckoutPublicView:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - CHECKOUT
+          - STATIC_QR
+          - DYNAMIC_QR
+          - PAYMENT_LINK
+          - INVOICE
+        description:
+          type: string
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        minAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        maxAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        dueAt:
+          type: string
+          format: date-time
+          nullable: true
+        merchantName:
+          type: string
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        status:
+          type: string
+          enum:
+          - OPEN
+          - PAID
+          - EXPIRED
+          - REVOKED
+          - UNAVAILABLE
+      required:
+      - kind
+      - description
+      - amountMinor
+      - minAmountMinor
+      - maxAmountMinor
+      - expiresAt
+      - dueAt
+      - merchantName
+      - currencyCode
+      - status
+    CheckoutConfirmRequest:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        pocketId:
+          type: string
+          format: uuid
+          nullable: true
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        approved:
+          type: boolean
+          enum:
+          - true
+      required:
+      - customerId
+      - requestReference
+      - currencyCode
+      - amountMinor
+      - approved
+    CheckoutPayment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        merchantId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        pocketId:
+          type: string
+          format: uuid
+          nullable: true
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        currencyCode:
+          type: string
+          enum:
+          - TZS
+          - AED
+        journalId:
+          type: string
+          format: uuid
+        confirmedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - requestId
+      - merchantId
+      - customerId
+      - pocketId
+      - requestReference
+      - amountMinor
+      - currencyCode
+      - journalId
+      - confirmedAt
+    CheckoutRefundRequest:
+      type: object
+      properties:
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        reasonCode:
+          type: string
+      required:
+      - requestReference
+      - reasonCode
+    CheckoutRefund:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        paymentId:
+          type: string
+          format: uuid
+        merchantId:
+          type: string
+          format: uuid
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        requestedAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+        reasonCode:
+          type: string
+        journalId:
+          type: string
+          format: uuid
+        refundedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - paymentId
+      - merchantId
+      - requestReference
+      - amountMinor
+      - requestedAmountMinor
+      - reasonCode
+      - journalId
+      - refundedAt
+    CheckoutPaymentView:
+      type: object
+      properties:
+        payment:
+          $ref: '#/components/schemas/CheckoutPayment'
+        refundedMinor:
+          type: integer
+          format: int64
+          minimum: 0
+        refundableMinor:
+          type: integer
+          format: int64
+          minimum: 0
+        refunds:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckoutRefund'
+      required:
+      - payment
+      - refundedMinor
+      - refundableMinor
+      - refunds
