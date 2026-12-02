@@ -121,12 +121,12 @@ public class WalletService {
                     SELECT 1 FROM cross_border_transfers t
                     JOIN ledger.wallet_holds h ON h.id = t.hold_id
                     WHERE h.id = :hold AND h.wallet_reference = :wallet
-                      AND h.status = 'ACTIVE' AND t.status <> 'FAILED'
+                      AND h.status = 'ACTIVE' AND t.status NOT IN ('FAILED', 'RETURNED')
                 )
                 """).param("hold", holdId).param("wallet", wallet).query(Boolean.class).single();
         if (crossBorderLocked) {
             throw problem(HttpStatus.CONFLICT, "CROSS_BORDER_HOLD_NOT_RELEASABLE",
-                    "A cross-border hold can be released only after final failure.");
+                    "A cross-border hold can be released only after final failure or a confirmed return.");
         }
         boolean pendingFunding = jdbc.sql("""
                 SELECT EXISTS (
@@ -169,7 +169,7 @@ public class WalletService {
                 SELECT id, type, status, direction, amount_minor, occurred_at
                 FROM (
                     SELECT j.id, j.movement AS type, 'POSTED' AS status,
-                        CASE WHEN j.movement = 'TOP_UP' OR j.recipient_wallet_reference = :wallet
+                        CASE WHEN j.movement IN ('TOP_UP', 'XBR_RECEIVE', 'XBR_RETURN_CREDIT') OR j.recipient_wallet_reference = :wallet
                              THEN 'IN' ELSE 'OUT' END AS direction, j.amount_minor, j.posted_at AS occurred_at
                     FROM ledger.journals j
                     WHERE j.wallet_reference = :wallet OR j.recipient_wallet_reference = :wallet
