@@ -2602,6 +2602,380 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CrossBorderSettlementRequest'
+  /v1/merchant-auth/challenges:
+    post:
+      tags:
+      - Merchant accounts
+      operationId: startMerchantAccountChallenge
+      summary: Send one code to email and another by SMS
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: &id009
+                  type: string
+                  format: email
+                  maxLength: 100
+                phone:
+                  type: string
+                  example: '+255700000000'
+                invitationToken:
+                  type: string
+              required:
+              - email
+              - phone
+      parameters:
+      - in: header
+        name: X-WanafPay-Web
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+      responses:
+        '202':
+          description: Send one code to email and another by SMS
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  challengeId: &id001
+                    type: string
+                    format: uuid
+        '400': &id002
+          description: Invalid request or verification
+        '401': &id003
+          description: Authentication required
+        '403': &id004
+          description: Workspace permission required
+        '404': &id005
+          description: Record unavailable
+        '409': &id006
+          description: Conflicting account or workspace state
+        '429': &id007
+          description: Retry later
+        '503': &id008
+          description: Registration or delivery unavailable
+  /v1/merchant-auth/verify:
+    post:
+      tags:
+      - Merchant accounts
+      operationId: verifyMerchantAccount
+      summary: Verify both codes and open or join a workspace
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                challengeId: *id001
+                emailCode:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                smsCode:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                password:
+                  type: string
+                  format: password
+                  minLength: 12
+                invitationToken:
+                  type: string
+                business:
+                  type: object
+                  properties:
+                    legalName:
+                      type: string
+                    registrationNumber:
+                      type: string
+                    countryCode:
+                      type: string
+                    businessEvidenceRef:
+                      type: string
+                    ownershipEvidenceRef:
+                      type: string
+                    settlementEvidenceRef:
+                      type: string
+                  required:
+                  - legalName
+                  - registrationNumber
+                  - countryCode
+                  - businessEvidenceRef
+                  - ownershipEvidenceRef
+                  - settlementEvidenceRef
+              required:
+              - challengeId
+              - emailCode
+              - smsCode
+              - password
+      parameters:
+      - in: header
+        name: X-WanafPay-Web
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+      responses:
+        '201':
+          description: Verify both codes and open or join a workspace
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  merchantId: *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '404': *id005
+        '409': *id006
+        '429': *id007
+        '503': *id008
+  /v1/merchant-auth/workspaces:
+    get:
+      tags:
+      - Merchant accounts
+      operationId: listMerchantWorkspaces
+      summary: List workspaces and current permissions
+      security:
+      - merchantWebBasic: []
+      responses:
+        '200':
+          description: List workspaces and current permissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    merchantId: *id001
+                    legalName:
+                      type: string
+                    kybStatus:
+                      type: string
+                    role:
+                      type: string
+                    permissions:
+                      type: array
+                      items:
+                        type: string
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '404': *id005
+        '409': *id006
+        '429': *id007
+        '503': *id008
+  /v1/merchants/{merchantId}/team:
+    get:
+      tags:
+      - Merchant accounts
+      operationId: listMerchantTeam
+      summary: List workspace staff as owner
+      security:
+      - merchantWebBasic: []
+      parameters:
+      - in: path
+        name: merchantId
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: List workspace staff as owner
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MerchantStaffMember'
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '404': *id005
+        '409': *id006
+        '429': *id007
+        '503': *id008
+  /v1/merchants/{merchantId}/team/invite:
+    post:
+      tags:
+      - Merchant accounts
+      operationId: inviteMerchantStaffByEmail
+      summary: Send a role invitation by email
+      security:
+      - merchantWebBasic: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: &id010
+              type: object
+              properties:
+                email: *id009
+                role:
+                  type: string
+                  enum:
+                  - DEVELOPER
+                  - FINANCE
+                  - SUPPORT
+              required:
+              - email
+              - role
+      parameters:
+      - in: path
+        name: merchantId
+        required: true
+        schema: *id001
+      - in: header
+        name: X-WanafPay-Web
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+      responses:
+        '202':
+          description: Send a role invitation by email
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invitationId: *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '404': *id005
+        '409': *id006
+        '429': *id007
+        '503': *id008
+  /v1/merchants/{merchantId}/team/role:
+    post:
+      tags:
+      - Merchant accounts
+      operationId: changeMerchantTeamRole
+      summary: Change a workspace member role
+      security:
+      - merchantWebBasic: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: *id010
+      parameters:
+      - in: path
+        name: merchantId
+        required: true
+        schema: *id001
+      - in: header
+        name: X-WanafPay-Web
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+      responses:
+        '204':
+          description: Change a workspace member role
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '404': *id005
+        '409': *id006
+        '429': *id007
+        '503': *id008
+  /v1/merchants/{merchantId}/team/revoke:
+    post:
+      tags:
+      - Merchant accounts
+      operationId: revokeMerchantTeamAccess
+      summary: Revoke a membership or cancel an invitation
+      security:
+      - merchantWebBasic: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: *id009
+              required:
+              - email
+      parameters:
+      - in: path
+        name: merchantId
+        required: true
+        schema: *id001
+      - in: header
+        name: X-WanafPay-Web
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+      responses:
+        '204':
+          description: Revoke a membership or cancel an invitation
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '404': *id005
+        '409': *id006
+        '429': *id007
+        '503': *id008
+  /v1/merchants/{merchantId}/developer/sandbox-payments:
+    get:
+      tags:
+      - Merchant accounts
+      operationId: listMerchantSandboxPayments
+      summary: List up to 50 sandbox checkout requests
+      security:
+      - merchantWebBasic: []
+      parameters:
+      - in: path
+        name: merchantId
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: List up to 50 sandbox checkout requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: *id001
+                    orderReference:
+                      type: string
+                    currencyCode:
+                      type: string
+                    amountMinor:
+                      type: integer
+                      format: int64
+                      nullable: true
+                    createdAt:
+                      type: string
+                      format: date-time
+                    status:
+                      type: string
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '404': *id005
+        '409': *id006
+        '429': *id007
+        '503': *id008
   /v1/merchants:
     post:
       operationId: registerMerchant
@@ -6154,6 +6528,9 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   securitySchemes:
+    merchantWebBasic:
+      type: http
+      scheme: basic
     onboardingAdminBasic:
       type: http
       scheme: basic
@@ -7718,6 +8095,8 @@ components:
           - OWNER
           - FINANCE
           - CASHIER
+          - DEVELOPER
+          - SUPPORT
         branchId:
           type: string
           format: uuid
