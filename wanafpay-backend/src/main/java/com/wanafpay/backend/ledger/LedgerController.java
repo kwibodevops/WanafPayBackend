@@ -38,9 +38,12 @@ public class LedgerController {
             throw LedgerPostingService.problem(HttpStatus.SERVICE_UNAVAILABLE, "LEDGER_SIMULATOR_DISABLED",
                     "The ledger simulator is unavailable in this environment.");
         }
-        if (event.partnerEventReference() != null && event.partnerEventReference().startsWith("funding:")) {
+        if ((event.movement() != null && event.movement().crossBorder())
+                || (event.partnerEventReference() != null
+                    && (event.partnerEventReference().startsWith("funding:")
+                        || event.partnerEventReference().startsWith("xbr:")))) {
             throw LedgerPostingService.problem(HttpStatus.BAD_REQUEST, "RESERVED_SIMULATOR_REFERENCE",
-                    "Apply managed funding confirmations through the wallet funding endpoint.");
+                    "Use the corresponding managed operation endpoint to record this event.");
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ledger.postSimulatedConfirmation(event, principal.getName()));
