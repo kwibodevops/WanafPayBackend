@@ -2520,6 +2520,88 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /v1/admin/customers/{customerId}/transfers/cross-border/{transferId}/settlements:
+    post:
+      operationId: settleCrossBorderTransfer
+      summary: Apply confirmed delivery or full return evidence
+      security:
+      - onboardingAdminBasic: []
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: transferId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      responses:
+        '200':
+          description: Saved simulator transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossBorderTransferView'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Quote, transfer or attempt unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Quote, policy, funds or state conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrossBorderSettlementRequest'
 components:
   responses:
     InternalError:
@@ -3013,6 +3095,10 @@ components:
           - TOP_UP
           - CASH_OUT
           - DOMESTIC_TRANSFER
+          - XBR_SEND
+          - XBR_RECEIVE
+          - XBR_RETURN_DEBIT
+          - XBR_RETURN_CREDIT
         walletReference:
           type: string
           format: uuid
@@ -3201,6 +3287,10 @@ components:
           - DOMESTIC_TRANSFER
           - POCKET_MOVE
           - HOLD
+          - XBR_SEND
+          - XBR_RECEIVE
+          - XBR_RETURN_DEBIT
+          - XBR_RETURN_CREDIT
         status:
           type: string
           enum:
@@ -3714,6 +3804,10 @@ components:
           enum:
           - ACCEPTED
           - FAILED
+        sendingPartnerReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+          description: Optional reference from the sending partner on acceptance.
       required:
       - status
     CrossBorderAttempt:
@@ -3740,12 +3834,17 @@ components:
           type: string
           format: date-time
           nullable: true
+        sendingPartnerReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+          nullable: true
       required:
       - id
       - route
       - status
       - submittedAt
       - resolvedAt
+      - sendingPartnerReference
     CrossBorderTransfer:
       type: object
       properties:
@@ -3781,6 +3880,8 @@ components:
           - ACCEPTED
           - FALLBACK_AVAILABLE
           - FAILED
+          - DELIVERED
+          - RETURNED
       required:
       - id
       - quoteId
@@ -3802,7 +3903,109 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CrossBorderAttempt'
+        settlements:
+          type: array
+          items:
+            $ref: '#/components/schemas/CrossBorderSettlement'
       required:
       - transfer
       - quote
       - attempts
+      - settlements
+    CrossBorderSettlementRequest:
+      type: object
+      properties:
+        attemptId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - DELIVERED
+          - RETURNED
+        sendingPartnerReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        receivingPartnerReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        sourceCurrency:
+          type: string
+          enum:
+          - TZS
+          - AED
+        destinationCurrency:
+          type: string
+          enum:
+          - TZS
+          - AED
+        sourceAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        destinationAmountMinor:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - attemptId
+      - type
+      - sendingPartnerReference
+      - receivingPartnerReference
+      - sourceCurrency
+      - destinationCurrency
+      - sourceAmountMinor
+      - destinationAmountMinor
+    CrossBorderSettlement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        attemptId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - DELIVERED
+          - RETURNED
+        sendingPartnerReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        receivingPartnerReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        sourceAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        destinationAmountMinor:
+          type: integer
+          format: int64
+          minimum: 0
+        sourceJournalId:
+          type: string
+          format: uuid
+          nullable: true
+        destinationJournalId:
+          type: string
+          format: uuid
+          nullable: true
+        recordedBy:
+          type: string
+        recordedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - attemptId
+      - type
+      - sendingPartnerReference
+      - receivingPartnerReference
+      - sourceAmountMinor
+      - destinationAmountMinor
+      - sourceJournalId
+      - destinationJournalId
+      - recordedBy
+      - recordedAt
