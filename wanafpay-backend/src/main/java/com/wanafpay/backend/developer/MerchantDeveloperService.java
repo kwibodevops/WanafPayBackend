@@ -31,20 +31,24 @@ public class MerchantDeveloperService {
 
     @Transactional(readOnly = true)
     public List<Credential> credentials(UUID id, String actor) {
-        requireOwner(id, actor);
+        String role = developerRole(id, actor);
         return jdbc.sql("SELECT " + CREDENTIAL_FIELDS + """
-                FROM merchant_api_credentials WHERE merchant_id=:id ORDER BY created_at DESC, id DESC LIMIT 50
-                """).param("id", id).query(Credential.class).list();
+                FROM merchant_api_credentials WHERE merchant_id=:id
+                    AND (:role='OWNER' OR environment='SANDBOX') ORDER BY created_at DESC, id DESC LIMIT 50
+                """).param("id", id).param("role", role).query(Credential.class).list();
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public IssuedCredential issue(UUID id, KeyEnvironment environment, Scope scope, String actor) {
         lockMerchant(id);
-        requireOwner(id, actor);
+        String role = developerRole(id, actor);
         if (environment == null || scope == null) {
             throw problem(HttpStatus.BAD_REQUEST, "INVALID_CREDENTIAL_REQUEST", "Choose a key environment and scope.");
         }
         if (environment == KeyEnvironment.LIVE) {
+            if (!role.equals("OWNER")) {
+                throw problem(HttpStatus.FORBIDDEN, "MERCHANT_ACCESS_DENIED", "Only the owner can manage live credentials.");
+            }
             requireKyb(id);
             if (accessRecord(id).status() != AccessStatus.APPROVED) {
                 throw problem(HttpStatus.CONFLICT, "LIVE_ACCESS_APPROVAL_REQUIRED", "The live application must be approved first.");
@@ -68,11 +72,11 @@ public class MerchantDeveloperService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Credential revoke(UUID id, UUID credentialId, String actor) {
         lockMerchant(id);
-        requireOwner(id, actor);
+        String role = developerRole(id, actor);
         return jdbc.sql("""
                 UPDATE merchant_api_credentials SET revoked_at=COALESCE(revoked_at,clock_timestamp())
-                WHERE merchant_id=:merchant AND id=:id RETURNING
-                """ + CREDENTIAL_FIELDS).param("merchant", id).param("id", credentialId)
+                WHERE merchant_id=:merchant AND id=:id AND (:role='OWNER' OR environment='SANDBOX') RETURNING
+                """ + CREDENTIAL_FIELDS).param("merchant", id).param("id", credentialId).param("role", role)
                 .query(Credential.class).optional().orElseThrow(() ->
                         problem(HttpStatus.NOT_FOUND, "API_CREDENTIAL_NOT_FOUND", "The credential does not exist."));
     }
@@ -135,6 +139,14 @@ public class MerchantDeveloperService {
             throw problem(HttpStatus.FORBIDDEN, "API_SCOPE_REQUIRED", "This key lacks the required scope.");
         }
         return credential;
+    }
+
+    private String developerRole(UUID id, String actor) {
+        return jdbc.sql("""
+                SELECT role FROM merchant_staff WHERE merchant_id=:id AND username=:actor
+                    AND revoked_at IS NULL AND role IN ('OWNER','DEVELOPER')
+                """).param("id", id).param("actor", actor).query(String.class).optional().orElseThrow(() ->
+                        problem(HttpStatus.FORBIDDEN, "MERCHANT_ACCESS_DENIED", "Sandbox credentials require developer access."));
     }
 
     void requireOwner(UUID id, String actor) {
