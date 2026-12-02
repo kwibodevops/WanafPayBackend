@@ -110,9 +110,12 @@ public class SecurityConfiguration {
     };
 
     private static final String FUNDING_PATH = "/v1/admin/customers/{customerId}/funding";
+    private static final String DOMESTIC_PATH = "/v1/admin/customers/{customerId}/transfers/domestic";
     private static final RequestMatcher[] FUNDING_POSTS = {
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, FUNDING_PATH),
-        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, FUNDING_PATH + "/{fundingId}/reconcile")
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, FUNDING_PATH + "/{fundingId}/reconcile"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, DOMESTIC_PATH),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, DOMESTIC_PATH + "/{transferId}/reconcile")
     };
 
     @Bean
@@ -151,7 +154,8 @@ public class SecurityConfiguration {
                         .requestMatchers(WALLET_SIMULATION_POSTS).hasRole("ADMIN")
                         .requestMatchers(PARTNER_SIMULATION_POSTS).hasRole("ADMIN")
                         .requestMatchers(FUNDING_POSTS).hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, FUNDING_PATH + "/{fundingId}").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, FUNDING_PATH + "/{fundingId}", DOMESTIC_PATH + "/{transferId}")
+                                .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, PARTNER_SIMULATION_PATH + "/{partner}/{reference}")
                                 .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, WALLET_PATH + "/balance", WALLET_PATH + "/pockets",
