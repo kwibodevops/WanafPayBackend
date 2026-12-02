@@ -2602,6 +2602,981 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CrossBorderSettlementRequest'
+  /v1/merchants:
+    post:
+      operationId: registerMerchant
+      summary: Register a merchant and assign its owner
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantProfile'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MerchantRegistration'
+  /v1/merchants/{merchantId}:
+    get:
+      operationId: readMerchant
+      summary: Read a merchant within its access scope
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantProfile'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /v1/merchants/{merchantId}/kyb/evidence:
+    get:
+      operationId: readMerchantKybEvidence
+      summary: Read merchant KYB evidence references as platform admin
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantKybEvidence'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /v1/merchants/{merchantId}/kyb/decision:
+    post:
+      operationId: decideMerchantKyb
+      summary: Record a platform KYB decision
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantProfile'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MerchantDecisionRequest'
+  /v1/merchants/{merchantId}/branches:
+    get:
+      operationId: listMerchantBranches
+      summary: List branches visible to the current role
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MerchantBranch'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: createMerchantBranch
+      summary: Create a branch as owner
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantBranch'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MerchantBranchRequest'
+  /v1/merchants/{merchantId}/staff:
+    get:
+      operationId: listMerchantStaff
+      summary: List merchant staff as owner or platform admin
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MerchantStaffMember'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: assignMerchantStaff
+      summary: Assign finance or cashier access as owner
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantStaffMember'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MerchantStaffRequest'
+  /v1/merchants/{merchantId}/staff/{username}/revoke:
+    post:
+      operationId: revokeMerchantStaff
+      summary: Revoke merchant staff access as owner
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantStaffMember'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+  /v1/merchants/{merchantId}/payout:
+    get:
+      operationId: readMerchantPayoutSettings
+      summary: Read effective and pending payout settings
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantPayoutSettings'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /v1/merchants/{merchantId}/payout/history:
+    get:
+      operationId: listMerchantPayoutHistory
+      summary: Read masked payout change history
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MerchantPayoutChange'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /v1/merchants/{merchantId}/payout/changes:
+    post:
+      operationId: proposeMerchantPayout
+      summary: Propose payout settings with passphrase re-verification
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantPayoutChange'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MerchantPayoutProposal'
+  /v1/merchants/{merchantId}/payout/changes/{changeId}/evidence:
+    get:
+      operationId: readMerchantPayoutEvidence
+      summary: Read the payout destination reference as platform admin
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantPayoutReviewEvidence'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: changeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /v1/merchants/{merchantId}/payout/changes/{changeId}/decision:
+    post:
+      operationId: decideMerchantPayout
+      summary: Approve or reject a payout change as independent platform admin
+      security:
+      - onboardingAdminBasic: []
+      responses:
+        '200':
+          description: Merchant operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantPayoutChange'
+        '400':
+          description: Invalid data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Role, scope or step-up denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Record unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Existing record or incompatible state
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Local merchant simulator unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: changeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MerchantDecisionRequest'
 components:
   responses:
     InternalError:
@@ -4009,3 +4984,286 @@ components:
       - destinationJournalId
       - recordedBy
       - recordedAt
+    MerchantRegistration:
+      type: object
+      properties:
+        legalName:
+          type: string
+        registrationNumber:
+          type: string
+        countryCode:
+          type: string
+          enum:
+          - TZ
+          - AE
+        ownerUsername:
+          type: string
+        businessEvidenceRef:
+          type: string
+          pattern: ^ref_[A-Za-z0-9][A-Za-z0-9_-]{3,95}$
+        ownershipEvidenceRef:
+          type: string
+          pattern: ^ref_[A-Za-z0-9][A-Za-z0-9_-]{3,95}$
+        settlementEvidenceRef:
+          type: string
+          pattern: ^ref_[A-Za-z0-9][A-Za-z0-9_-]{3,95}$
+      required:
+      - legalName
+      - registrationNumber
+      - countryCode
+      - ownerUsername
+      - businessEvidenceRef
+      - ownershipEvidenceRef
+      - settlementEvidenceRef
+    MerchantProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        countryCode:
+          type: string
+          enum:
+          - TZ
+          - AE
+        legalName:
+          type: string
+        registrationNumber:
+          type: string
+        kybStatus:
+          type: string
+          enum:
+          - SUBMITTED
+          - APPROVED
+          - REJECTED
+        submittedBy:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: string
+          nullable: true
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+        decisionCode:
+          type: string
+          nullable: true
+      required:
+      - id
+      - countryCode
+      - legalName
+      - registrationNumber
+      - kybStatus
+      - submittedBy
+      - submittedAt
+      - decidedBy
+      - decidedAt
+      - decisionCode
+    MerchantKybEvidence:
+      type: object
+      properties:
+        businessEvidenceRef:
+          type: string
+          pattern: ^ref_[A-Za-z0-9][A-Za-z0-9_-]{3,95}$
+        ownershipEvidenceRef:
+          type: string
+          pattern: ^ref_[A-Za-z0-9][A-Za-z0-9_-]{3,95}$
+        settlementEvidenceRef:
+          type: string
+          pattern: ^ref_[A-Za-z0-9][A-Za-z0-9_-]{3,95}$
+      required:
+      - businessEvidenceRef
+      - ownershipEvidenceRef
+      - settlementEvidenceRef
+    MerchantDecisionRequest:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - APPROVED
+          - REJECTED
+        reasonCode:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]{2,39}$
+      required:
+      - decision
+      - reasonCode
+    MerchantBranchRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+      required:
+      - name
+    MerchantBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+      required:
+      - id
+      - name
+    MerchantStaffRequest:
+      type: object
+      properties:
+        username:
+          type: string
+        role:
+          type: string
+          enum:
+          - FINANCE
+          - CASHIER
+        branchId:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - username
+      - role
+    MerchantStaffMember:
+      type: object
+      properties:
+        username:
+          type: string
+        role:
+          type: string
+          enum:
+          - OWNER
+          - FINANCE
+          - CASHIER
+        branchId:
+          type: string
+          format: uuid
+          nullable: true
+        updatedBy:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - username
+      - role
+      - branchId
+      - updatedBy
+      - updatedAt
+      - revokedAt
+    MerchantPayoutProposal:
+      type: object
+      properties:
+        destinationRef:
+          type: string
+          pattern: ^ref_[A-Za-z0-9][A-Za-z0-9_-]{3,95}$
+        destinationLastFour:
+          type: string
+          pattern: ^[0-9]{4}$
+        rail:
+          type: string
+          enum:
+          - BANK
+          - MOBILE_MONEY
+        schedule:
+          type: string
+          enum:
+          - MANUAL
+          - DAILY
+        currentPassphrase:
+          type: string
+          format: password
+          writeOnly: true
+      required:
+      - destinationRef
+      - destinationLastFour
+      - rail
+      - schedule
+      - currentPassphrase
+    MerchantPayoutChange:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        destinationLastFour:
+          type: string
+          pattern: ^[0-9]{4}$
+        rail:
+          type: string
+          enum:
+          - BANK
+          - MOBILE_MONEY
+        schedule:
+          type: string
+          enum:
+          - MANUAL
+          - DAILY
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+        proposedBy:
+          type: string
+        proposedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: string
+          nullable: true
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+        decisionCode:
+          type: string
+          nullable: true
+      required:
+      - id
+      - destinationLastFour
+      - rail
+      - schedule
+      - status
+      - proposedBy
+      - proposedAt
+      - decidedBy
+      - decidedAt
+      - decisionCode
+    MerchantPayoutSettings:
+      type: object
+      properties:
+        kybApproved:
+          type: boolean
+        effective:
+          allOf:
+          - $ref: '#/components/schemas/MerchantPayoutChange'
+          nullable: true
+        pending:
+          allOf:
+          - $ref: '#/components/schemas/MerchantPayoutChange'
+          nullable: true
+      required:
+      - kybApproved
+      - effective
+      - pending
+    MerchantPayoutReviewEvidence:
+      type: object
+      properties:
+        destinationRef:
+          type: string
+          pattern: ^ref_[A-Za-z0-9][A-Za-z0-9_-]{3,95}$
+      required:
+      - destinationRef
