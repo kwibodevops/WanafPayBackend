@@ -118,6 +118,10 @@ public class SecurityConfiguration {
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, DOMESTIC_PATH + "/{transferId}/reconcile")
     };
 
+    private static final String FX_QUOTE_PATH = "/v1/admin/customers/{customerId}/transfers/cross-border/quotes";
+    private static final RequestMatcher FX_QUOTE_POST =
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, FX_QUOTE_PATH);
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, JdbcClient jdbc)
             throws Exception {
@@ -138,7 +142,8 @@ public class SecurityConfiguration {
                         .ignoringRequestMatchers(LEDGER_SIMULATION_POST)
                         .ignoringRequestMatchers(WALLET_SIMULATION_POSTS)
                         .ignoringRequestMatchers(PARTNER_SIMULATION_POSTS)
-                        .ignoringRequestMatchers(FUNDING_POSTS))
+                        .ignoringRequestMatchers(FUNDING_POSTS)
+                        .ignoringRequestMatchers(FX_QUOTE_POST))
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
@@ -154,6 +159,9 @@ public class SecurityConfiguration {
                         .requestMatchers(WALLET_SIMULATION_POSTS).hasRole("ADMIN")
                         .requestMatchers(PARTNER_SIMULATION_POSTS).hasRole("ADMIN")
                         .requestMatchers(FUNDING_POSTS).hasRole("ADMIN")
+                        .requestMatchers(FX_QUOTE_POST).hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, FX_QUOTE_PATH + "/{quoteId}",
+                                FX_QUOTE_PATH + "/{quoteId}/validate").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, FUNDING_PATH + "/{fundingId}", DOMESTIC_PATH + "/{transferId}")
                                 .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, PARTNER_SIMULATION_PATH + "/{partner}/{reference}")
