@@ -1,9 +1,9 @@
 package com.wanafpay.backend.checkout;
 
-import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -19,13 +19,15 @@ import com.wanafpay.backend.ledger.LedgerPostingService;
 import com.wanafpay.backend.ledger.LedgerPostingService.Movement;
 import com.wanafpay.backend.ledger.WalletService;
 import com.wanafpay.backend.risk.CustomerRiskService;
+import com.wanafpay.backend.developer.MerchantWebhookService;
+import com.wanafpay.backend.settlement.MerchantSettlementService;
 
 @Service
 public class MerchantCheckoutService {
 
     private static final String REQUEST_FIELDS = """
             id, merchant_id, branch_id, kind, order_reference, description, currency_code, amount_minor,
-            min_amount_minor, max_amount_minor, reusable, due_at, expires_at, revoked_at, created_at
+            min_amount_minor, max_amount_minor, reusable, due_at, expires_at, revoked_at, created_at, sandbox_developer
             """;
     private static final String PAYMENT_FIELDS = """
             id, request_id, merchant_id, customer_id, pocket_id, request_reference, amount_minor, currency_code, journal_id, confirmed_at
@@ -37,29 +39,58 @@ public class MerchantCheckoutService {
     private final LedgerPostingService ledger;
     private final WalletService wallets;
     private final CustomerRiskService risk;
+    private final MerchantWebhookService webhooks;
+    private final MerchantSettlementService settlements;
 
     public MerchantCheckoutService(JdbcClient jdbc, LedgerPostingService ledger, WalletService wallets,
-            CustomerRiskService risk) {
+            CustomerRiskService risk, MerchantWebhookService webhooks, MerchantSettlementService settlements) {
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.wallets = wallets;
         this.risk = risk;
+        this.webhooks = webhooks;
+        this.settlements = settlements;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public RequestView create(UUID merchantId, RequestInput data, String actor) {
+        return createRequest(merchantId, data, actor, false);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public RequestView createFromSandboxKey(UUID merchantId, RequestInput data, UUID credentialId) {
+        return createRequest(merchantId, data, "api:" + credentialId, true);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public RequestView previewForSandboxKey(UUID merchantId, UUID token) {
+        PaymentRequest request = requestForMerchant(merchantId, token);
+        if (!request.sandboxDeveloper()) {
+            throw missing();
+        }
+        return view(request, merchant(merchantId, false));
+    }
+
+    private RequestView createRequest(UUID merchantId, RequestInput data, String actor, boolean sandboxKey) {
         requireReference(data.orderReference());
         validateRequest(data);
         Merchant merchant = merchant(merchantId, true);
-        requireApproved(merchant);
-        Staff staff = staff(merchantId, actor);
-        requireBranchAccess(merchantId, staff, data.branchId());
+        if (!sandboxKey) {
+            requireApproved(merchant);
+        }
+        if (sandboxKey && data.branchId() != null) {
+            throw problem(HttpStatus.BAD_REQUEST, "API_BRANCH_NOT_SUPPORTED", "Sandbox developer checkout uses merchant-wide requests.");
+        }
+        if (!sandboxKey) {
+            requireBranchAccess(merchantId, staff(merchantId, actor), data.branchId());
+        }
 
         OffsetDateTime dueAt = precision(data.dueAt());
         OffsetDateTime expiresAt = precision(data.expiresAt());
         var existing = jdbc.sql("SELECT " + REQUEST_FIELDS + """
                 FROM merchant_payment_requests WHERE merchant_id = :merchant AND order_reference = :reference
-                """).param("merchant", merchantId).param("reference", data.orderReference())
+                    AND sandbox_developer = :sandbox
+                """).param("merchant", merchantId).param("reference", data.orderReference()).param("sandbox", sandboxKey)
                 .query(PaymentRequest.class).optional();
         if (existing.isPresent()) {
             PaymentRequest saved = existing.get();
@@ -81,9 +112,9 @@ public class MerchantCheckoutService {
         PaymentRequest saved = jdbc.sql("""
                 INSERT INTO merchant_payment_requests (id, merchant_id, branch_id, kind, order_reference,
                     description, currency_code, amount_minor, min_amount_minor, max_amount_minor,
-                    reusable, due_at, expires_at, created_by)
+                    reusable, due_at, expires_at, created_by, sandbox_developer)
                 VALUES (:id, :merchant, :branch, :kind, :reference, :description, :currency, :amount,
-                    :min, :max, :reusable, :due, :expiry, :actor)
+                    :min, :max, :reusable, :due, :expiry, :actor, :sandbox)
                 RETURNING
                 """ + REQUEST_FIELDS).param("id", UUID.randomUUID()).param("merchant", merchantId)
                 .param("branch", data.branchId(), java.sql.Types.OTHER).param("kind", data.kind().name())
@@ -91,7 +122,7 @@ public class MerchantCheckoutService {
                 .param("currency", merchant.currencyCode()).param("amount", data.amountMinor(), java.sql.Types.BIGINT)
                 .param("min", data.minAmountMinor(), java.sql.Types.BIGINT).param("max", data.maxAmountMinor(), java.sql.Types.BIGINT)
                 .param("reusable", data.reusable()).param("due", dueAt, java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
-                .param("expiry", expiresAt, java.sql.Types.TIMESTAMP_WITH_TIMEZONE).param("actor", actor)
+                .param("expiry", expiresAt, java.sql.Types.TIMESTAMP_WITH_TIMEZONE).param("actor", actor).param("sandbox", sandboxKey)
                 .query(PaymentRequest.class).single();
         return view(saved, merchant);
     }
@@ -138,7 +169,9 @@ public class MerchantCheckoutService {
             return paymentView(saved);
         }
 
-        requireApproved(merchant);
+        if (!request.sandboxDeveloper()) {
+            requireApproved(merchant);
+        }
         if (view(request, merchant).status() != RequestStatus.OPEN) {
             throw problem(HttpStatus.CONFLICT, "CHECKOUT_NOT_PAYABLE", "The payment request is already paid, expired or revoked.");
         }
@@ -180,6 +213,8 @@ public class MerchantCheckoutService {
                 .param("reference", input.requestReference()).param("amount", amount)
                 .param("currency", request.currencyCode()).param("journal", journal).query(Payment.class).single();
         audit(merchant.id(), actor, "SIMULATED_MERCHANT_PAYMENT", id);
+        webhooks.record(merchant.id(), "payment.confirmed", id, Map.of("paymentId", id, "requestId", token,
+                "amountMinor", amount, "currencyCode", payment.currencyCode()));
         return paymentView(payment);
     }
 
@@ -219,12 +254,8 @@ public class MerchantCheckoutService {
         if (amount <= 0 || amount > remaining) {
             throw problem(HttpStatus.CONFLICT, "REFUND_EXCEEDS_REMAINING", "The amount exceeds the unrefunded portion.");
         }
-        BigDecimal payable = jdbc.sql("""
-                SELECT COALESCE(sum(CASE WHEN e.side = 'CREDIT' THEN e.amount_minor ELSE -e.amount_minor END), 0)
-                FROM ledger.accounts a JOIN ledger.entries e ON a.id = e.account_id
-                WHERE a.merchant_id = :merchant AND a.currency_code = :currency
-                """).param("merchant", merchantId).param("currency", payment.currencyCode()).query(BigDecimal.class).single();
-        if (payable.compareTo(BigDecimal.valueOf(amount)) < 0) {
+        var payable = settlements.balance(merchantId, payment.currencyCode()).availableMinor();
+        if (payable.compareTo(java.math.BigDecimal.valueOf(amount)) < 0) {
             throw problem(HttpStatus.CONFLICT, "MERCHANT_PAYABLE_TOO_LOW", "The merchant payable balance cannot cover this refund.");
         }
 
@@ -241,6 +272,8 @@ public class MerchantCheckoutService {
                 .param("requested", input.amountMinor(), java.sql.Types.BIGINT)
                 .param("reason", input.reasonCode()).param("journal", journal).query(Refund.class).single();
         audit(merchantId, actor, "SIMULATED_MERCHANT_REFUND", id);
+        webhooks.record(merchantId, "refund.confirmed", id, Map.of("refundId", id, "paymentId", paymentId,
+                "amountMinor", amount, "currencyCode", payment.currencyCode()));
         return refund;
     }
 
@@ -257,7 +290,7 @@ public class MerchantCheckoutService {
         } else {
             status = RequestStatus.OPEN;
         }
-        if (status == RequestStatus.OPEN && !merchant.kybStatus().equals("APPROVED")) {
+        if (status == RequestStatus.OPEN && !request.sandboxDeveloper() && !merchant.kybStatus().equals("APPROVED")) {
             status = RequestStatus.UNAVAILABLE;
         }
         String path = "/v1/pay/" + request.id();
@@ -392,7 +425,8 @@ public class MerchantCheckoutService {
     public record RefundInput(String requestReference, Long amountMinor, String reasonCode) {}
     public record PaymentRequest(UUID id, UUID merchantId, UUID branchId, Kind kind, String orderReference, String description,
             String currencyCode, Long amountMinor, Long minAmountMinor, Long maxAmountMinor, boolean reusable,
-            OffsetDateTime dueAt, OffsetDateTime expiresAt, OffsetDateTime revokedAt, OffsetDateTime createdAt) {}
+            OffsetDateTime dueAt, OffsetDateTime expiresAt, OffsetDateTime revokedAt, OffsetDateTime createdAt,
+            boolean sandboxDeveloper) {}
     public record RequestView(PaymentRequest request, String merchantName, RequestStatus status,
             long paymentCount, String checkoutPath, String qrPayload) {}
     public record Payment(UUID id, UUID requestId, UUID merchantId, UUID customerId, UUID pocketId, String requestReference,
