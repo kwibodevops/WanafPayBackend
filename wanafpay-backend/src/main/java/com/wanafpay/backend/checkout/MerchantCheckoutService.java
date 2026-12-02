@@ -82,7 +82,7 @@ public class MerchantCheckoutService {
             throw problem(HttpStatus.BAD_REQUEST, "API_BRANCH_NOT_SUPPORTED", "Sandbox developer checkout uses merchant-wide requests.");
         }
         if (!sandboxKey) {
-            requireBranchAccess(merchantId, staff(merchantId, actor), data.branchId());
+            requireWrite(merchantId, actor, data.branchId());
         }
 
         OffsetDateTime dueAt = precision(data.dueAt());
@@ -137,7 +137,7 @@ public class MerchantCheckoutService {
     public RequestView revoke(UUID merchantId, UUID token, String actor) {
         Merchant merchant = merchant(merchantId, true);
         PaymentRequest request = requestForMerchant(merchantId, token);
-        requireBranchAccess(merchantId, staff(merchantId, actor), request.branchId());
+        requireWrite(merchantId, actor, request.branchId());
         if (request.revokedAt() == null) {
             jdbc.sql("UPDATE merchant_payment_requests SET revoked_at = clock_timestamp() WHERE id = :id")
                     .param("id", token).update();
@@ -222,7 +222,12 @@ public class MerchantCheckoutService {
     public PaymentView payment(UUID merchantId, UUID paymentId, String actor) {
         merchant(merchantId, false);
         Payment payment = findPayment(merchantId, paymentId);
-        requireBranchAccess(merchantId, staff(merchantId, actor), request(payment.requestId()).branchId());
+        Staff member = staff(merchantId, actor);
+        PaymentRequest checkout = request(payment.requestId());
+        if (member.role().equals("DEVELOPER") && !checkout.sandboxDeveloper()) {
+            throw denied();
+        }
+        requireBranchAccess(merchantId, member, checkout.branchId());
         return paymentView(payment);
     }
 
@@ -234,7 +239,7 @@ public class MerchantCheckoutService {
             throw problem(HttpStatus.BAD_REQUEST, "INVALID_REFUND", "Provide a positive amount or omit it for the remaining total, and include a reason.");
         }
         merchant(merchantId, true);
-        if (staff(merchantId, actor).role().equals("CASHIER")) {
+        if (!java.util.Set.of("OWNER", "FINANCE").contains(staff(merchantId, actor).role())) {
             throw denied();
         }
         Payment payment = findPayment(merchantId, paymentId);
@@ -345,6 +350,14 @@ public class MerchantCheckoutService {
                     AND username = :actor AND revoked_at IS NULL
                 """).param("merchant", merchant).param("actor", actor).query(Staff.class).optional()
                 .orElseThrow(MerchantCheckoutService::denied);
+    }
+
+    private void requireWrite(UUID merchant, String actor, UUID branch) {
+        Staff member = staff(merchant, actor);
+        if (!java.util.Set.of("OWNER", "FINANCE", "CASHIER").contains(member.role())) {
+            throw denied();
+        }
+        requireBranchAccess(merchant, member, branch);
     }
 
     private void requireBranchAccess(UUID merchant, Staff staff, UUID branch) {
