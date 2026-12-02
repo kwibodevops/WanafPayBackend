@@ -1923,6 +1923,218 @@ paths:
           enum:
           - 'true'
           default: 'true'
+  /v1/admin/customers/{customerId}/transfers/cross-border/quotes:
+    post:
+      operationId: createCrossBorderFxQuote
+      summary: Get a new simulated cross-border FX quote
+      security:
+      - onboardingAdminBasic: []
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Simulator
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+          default: 'true'
+      responses:
+        '200':
+          description: Stored FX quote
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossBorderFxQuote'
+        '400':
+          description: Invalid request or amount
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Quote unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Route, expiry, wallet or request conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled or misconfigured
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrossBorderFxQuoteRequest'
+  /v1/admin/customers/{customerId}/transfers/cross-border/quotes/{quoteId}:
+    get:
+      operationId: getCrossBorderFxQuote
+      summary: Read FX quote details and expiry status
+      security:
+      - onboardingAdminBasic: []
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: quoteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Stored FX quote
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossBorderFxQuote'
+        '400':
+          description: Invalid request or amount
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Quote unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Route, expiry, wallet or request conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled or misconfigured
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /v1/admin/customers/{customerId}/transfers/cross-border/quotes/{quoteId}/validate:
+    get:
+      operationId: validateCrossBorderFxQuote
+      summary: Check that an FX quote has not expired
+      security:
+      - onboardingAdminBasic: []
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: quoteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Stored FX quote
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossBorderFxQuote'
+        '400':
+          description: Invalid request or amount
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Admin access required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Quote unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Route, expiry, wallet or request conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Simulator disabled or misconfigured
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 components:
   responses:
     InternalError:
@@ -2958,3 +3170,131 @@ components:
       - createdAt
       - resolvedAt
       - recipientCustomerId
+    CrossBorderFxQuoteRequest:
+      type: object
+      properties:
+        recipientCustomerId:
+          type: string
+          format: uuid
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        sendAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+      required:
+      - recipientCustomerId
+      - requestReference
+      - sendAmountMinor
+    CrossBorderFxQuote:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        senderCustomerId:
+          type: string
+          format: uuid
+        recipientCustomerId:
+          type: string
+          format: uuid
+        senderWalletReference:
+          type: string
+          format: uuid
+        recipientWalletReference:
+          type: string
+          format: uuid
+        requestReference:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$
+        mode:
+          type: string
+          enum:
+          - SIMULATED
+        sourcePartner:
+          type: string
+          enum:
+          - SELCOM
+          - UAE_PARTNER
+        destinationPartner:
+          type: string
+          enum:
+          - SELCOM
+          - UAE_PARTNER
+        sourceCurrency:
+          type: string
+          enum:
+          - TZS
+          - AED
+        destinationCurrency:
+          type: string
+          enum:
+          - TZS
+          - AED
+        sendAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        feeMinor:
+          type: integer
+          format: int64
+          minimum: 0
+        totalDebitMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        receiveAmountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        rate:
+          type: string
+          example: '700.000000000000'
+          description: Destination currency units per source currency unit
+        rateDirection:
+          type: string
+          enum:
+          - DESTINATION_PER_SOURCE
+        feeBps:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        rateSource:
+          type: string
+          enum:
+          - SIMULATED_FX_DESK
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - EXPIRED
+      required:
+      - id
+      - senderCustomerId
+      - recipientCustomerId
+      - senderWalletReference
+      - recipientWalletReference
+      - requestReference
+      - mode
+      - sourcePartner
+      - destinationPartner
+      - sourceCurrency
+      - destinationCurrency
+      - sendAmountMinor
+      - feeMinor
+      - totalDebitMinor
+      - receiveAmountMinor
+      - rate
+      - rateDirection
+      - feeBps
+      - rateSource
+      - createdAt
+      - expiresAt
+      - status
