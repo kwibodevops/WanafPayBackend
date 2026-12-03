@@ -83,7 +83,13 @@ public class SecurityConfiguration {
     };
     private static final RequestMatcher[] MERCHANT_SIGNUP_POSTS = {
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/merchant-auth/challenges"),
-        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/merchant-auth/verify")
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/merchant-auth/verify"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/merchant-auth/registration"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/merchant-auth/registration/resume"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/merchant-auth/registration/resend"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/merchant-auth/registration/verify"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/merchant-auth/password-reset"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/merchant-auth/password-reset/verify")
     };
 
     private void addLocalUser(InMemoryUserDetailsManager users, Environment env,
