@@ -20,12 +20,15 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class MerchantAccounts {
+    private final com.fasterxml.jackson.databind.ObjectMapper json;
     private final JdbcClient jdbc;
     private final BCryptPasswordEncoder passwords;
     private final MerchantManagementService merchants;
     private final SecureRandom random = new SecureRandom();
 
-    MerchantAccounts(JdbcClient jdbc, BCryptPasswordEncoder passwords, MerchantManagementService merchants) {
+    MerchantAccounts(JdbcClient jdbc, BCryptPasswordEncoder passwords, MerchantManagementService merchants,
+            com.fasterxml.jackson.databind.ObjectMapper json) {
+        this.json = json;
         this.jdbc = jdbc;
         this.passwords = passwords;
         this.merchants = merchants;
@@ -48,6 +51,10 @@ class MerchantAccounts {
         if (account != null && (invitation == null || !account.phone().equals(phone))) {
             throw error(HttpStatus.CONFLICT, "Use the existing account and its verified phone for invitations.");
         }
+        return issue(email, phone, invitation == null ? null : invitation.id(), "LEGACY", UUID.randomUUID());
+    }
+
+    private Delivery issue(String email, String phone, UUID invitation, String purpose, UUID id) {
         boolean limited = jdbc.sql("""
                 SELECT EXISTS (
                     SELECT 1 FROM merchant_otp_challenges
@@ -58,16 +65,15 @@ class MerchantAccounts {
         if (limited) {
             throw error(HttpStatus.TOO_MANY_REQUESTS, "Wait before requesting another code.");
         }
-        jdbc.sql("UPDATE merchant_otp_challenges SET consumed=true WHERE email=:email AND NOT consumed")
-                .param("email", email).update();
-        var id = UUID.randomUUID();
+        jdbc.sql("UPDATE merchant_otp_challenges SET consumed=true WHERE email=:email AND purpose=:purpose AND NOT consumed")
+                .param("email", email).param("purpose", purpose).update();
         String emailCode = code();
         String smsCode = code();
         jdbc.sql("""
-                INSERT INTO merchant_otp_challenges(id,email,phone,invitation_id,email_hash,sms_hash,expires_at)
-                VALUES (:id,:email,:phone,:invitation,:emailHash,:smsHash,clock_timestamp()+interval '10 minutes')
+                INSERT INTO merchant_otp_challenges(id,email,phone,invitation_id,email_hash,sms_hash,purpose,expires_at)
+                VALUES (:id,:email,:phone,:invitation,:emailHash,:smsHash,:purpose,clock_timestamp()+interval '10 minutes')
                 """).param("id", id).param("email", email).param("phone", phone)
-                .param("invitation", invitation == null ? null : invitation.id(), java.sql.Types.OTHER)
+                .param("invitation", invitation, java.sql.Types.OTHER).param("purpose", purpose)
                 .param("emailHash", passwords.encode(emailCode)).param("smsHash", passwords.encode(smsCode)).update();
         return new Delivery(id, email, phone, emailCode, smsCode);
     }
@@ -86,7 +92,7 @@ class MerchantAccounts {
         }
         Challenge challenge = jdbc.sql("""
                 SELECT email, phone, invitation_id, email_hash, sms_hash FROM merchant_otp_challenges
-                WHERE id=:id AND expires_at > clock_timestamp() AND failures < 5 AND NOT consumed FOR UPDATE
+                WHERE id=:id AND purpose='LEGACY' AND expires_at > clock_timestamp() AND failures < 5 AND NOT consumed FOR UPDATE
                 """).param("id", input.challengeId()).query(Challenge.class).optional().orElseThrow(InvalidCode::new);
         if (!java.util.Objects.equals(challenge.invitationId(), suppliedInvite == null ? null : suppliedInvite.id())
                 || !validCode(input.emailCode(), challenge.emailHash())
@@ -141,6 +147,155 @@ class MerchantAccounts {
         jdbc.sql("UPDATE merchant_otp_challenges SET consumed=true WHERE id=:id").param("id", input.challengeId()).update();
         return merchant;
     }
+
+    @Transactional
+    Delivery registerDraft(String address, String phone, String password, Business business) {
+        String email = email(address);
+        requirePassword(password);
+        if (phone == null || !phone.matches("\\+[1-9][0-9]{7,14}") || business == null) {
+            throw error(HttpStatus.BAD_REQUEST, "Provide an international phone number and business details.");
+        }
+        merchants.validateRegistration(registration(business, email));
+        lockKey("email:" + email);
+        if (account(email) != null) {
+            throw error(HttpStatus.CONFLICT, "Use sign-in or password recovery for an existing account.");
+        }
+        boolean active = jdbc.sql("""
+                SELECT EXISTS(SELECT FROM merchant_registration_drafts WHERE email=:email AND expires_at>clock_timestamp())
+                """).param("email", email).query(Boolean.class).single();
+        if (active) {
+            throw error(HttpStatus.CONFLICT, "Use sign-in to resume your registration.");
+        }
+        lockKey("phone:" + phone);
+        var delivery = issue(email, phone, null, "REGISTRATION", UUID.randomUUID());
+        jdbc.sql("""
+                INSERT INTO merchant_registration_drafts(email,phone,password_hash,business,challenge_id,expires_at)
+                VALUES (:email,:phone,:hash,CAST(:business AS jsonb),:challenge,clock_timestamp()+interval '7 days')
+                ON CONFLICT (email) DO UPDATE SET phone=excluded.phone,password_hash=excluded.password_hash,
+                    business=excluded.business,challenge_id=excluded.challenge_id,expires_at=excluded.expires_at,
+                    failed_attempts=0,last_failed_at=NULL
+                """).param("email", email).param("phone", phone).param("hash", passwords.encode(password))
+                .param("business", writeBusiness(business)).param("challenge", delivery.id()).update();
+        return delivery;
+    }
+
+    @Transactional(noRollbackFor = PendingCredentials.class)
+    UUID resume(String address, String password) {
+        return checkedDraft(address, password).challengeId();
+    }
+
+    @Transactional(noRollbackFor = PendingCredentials.class)
+    Delivery resend(String address, String password) {
+        String email = email(address);
+        Draft draft = checkedDraft(email, password);
+        lockKey("phone:" + draft.phone());
+        var delivery = issue(email, draft.phone(), null, "REGISTRATION", UUID.randomUUID());
+        jdbc.sql("UPDATE merchant_registration_drafts SET challenge_id=:id WHERE email=:email")
+                .param("id", delivery.id()).param("email", email).update();
+        return delivery;
+    }
+
+    @Transactional(noRollbackFor = { InvalidCode.class, PendingCredentials.class })
+    UUID completeDraft(String address, String password, UUID id, String emailCode, String smsCode) {
+        String email = email(address);
+        Draft draft = checkedDraft(email, password);
+        if (id == null || !id.equals(draft.challengeId())) throw new InvalidCode();
+        confirmCodes(id, "REGISTRATION", emailCode, smsCode);
+        int inserted = jdbc.sql("""
+                INSERT INTO merchant_accounts(email,phone,password_hash) VALUES (:email,:phone,:hash)
+                ON CONFLICT DO NOTHING
+                """).param("email", email).param("phone", draft.phone()).param("hash", draft.passwordHash()).update();
+        if (inserted != 1) throw error(HttpStatus.CONFLICT, "This account is already active.");
+        UUID merchant = merchants.register(registration(readBusiness(draft.business()), email), email).id();
+        jdbc.sql("DELETE FROM merchant_registration_drafts WHERE email=:email").param("email", email).update();
+        return merchant;
+    }
+
+    @Transactional
+    Delivery resetChallenge(String address, UUID id) {
+        String email = email(address);
+        lockKey("email:" + email);
+        Account current = account(email);
+        if (current == null) return null;
+        lockKey("phone:" + current.phone());
+        return issue(email, current.phone(), null, "RESET", id);
+    }
+
+    @Transactional(noRollbackFor = InvalidCode.class)
+    String resetPassword(UUID id, String emailCode, String smsCode, String password) {
+        requirePassword(password);
+        if (id == null) throw new InvalidCode();
+        String email = jdbc.sql("SELECT email FROM merchant_otp_challenges WHERE id=:id AND purpose='RESET'")
+                .param("id", id).query(String.class).optional().orElseThrow(InvalidCode::new);
+        lockKey("email:" + email);
+        confirmCodes(id, "RESET", emailCode, smsCode);
+        int updated = jdbc.sql("UPDATE merchant_accounts SET password_hash=:hash WHERE email=:email")
+                .param("hash", passwords.encode(password)).param("email", email).update();
+        if (updated != 1) throw error(HttpStatus.CONFLICT, "Password could not be reset.");
+        return email;
+    }
+
+    private void confirmCodes(UUID id, String purpose, String emailCode, String smsCode) {
+        Challenge challenge = jdbc.sql("""
+                SELECT email, phone, invitation_id, email_hash, sms_hash FROM merchant_otp_challenges
+                WHERE id=:id AND purpose=:purpose AND expires_at > clock_timestamp()
+                AND failures < 5 AND NOT consumed FOR UPDATE
+                """).param("id", id).param("purpose", purpose).query(Challenge.class).optional().orElseThrow(InvalidCode::new);
+        boolean emailValid = validCode(emailCode, challenge.emailHash());
+        boolean smsValid = validCode(smsCode, challenge.smsHash());
+        if (!emailValid || !smsValid) {
+            jdbc.sql("UPDATE merchant_otp_challenges SET failures=failures+1 WHERE id=:id")
+                    .param("id", id).update();
+            throw new InvalidCode();
+        }
+        jdbc.sql("UPDATE merchant_otp_challenges SET consumed=true WHERE id=:id").param("id", id).update();
+    }
+
+    private Draft checkedDraft(String address, String password) {
+        String email = email(address);
+        lockKey("email:" + email);
+        if (account(email) != null) throw new PendingCredentials();
+        var draft = jdbc.sql("""
+                SELECT phone,password_hash,business::text AS business,challenge_id,
+                    CASE WHEN last_failed_at > clock_timestamp()-interval '15 minutes' THEN failed_attempts ELSE 0 END AS attempts
+                FROM merchant_registration_drafts WHERE email=:email AND expires_at>clock_timestamp()
+                """).param("email", email).query(Draft.class).optional().orElseThrow(PendingCredentials::new);
+        if (draft.attempts() >= 10) throw error(HttpStatus.TOO_MANY_REQUESTS, "Wait before trying again.");
+        if (password == null || password.getBytes(StandardCharsets.UTF_8).length > 72
+                || !passwords.matches(password, draft.passwordHash())) {
+            jdbc.sql("UPDATE merchant_registration_drafts SET failed_attempts=:count,last_failed_at=clock_timestamp() WHERE email=:email")
+                    .param("email", email).param("count", draft.attempts()+1).update();
+            throw new PendingCredentials();
+        }
+        return draft;
+    }
+
+    private static void requirePassword(String password) {
+        if (password == null || password.length() < 12 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw error(HttpStatus.BAD_REQUEST, "Use a password of at least 12 characters and at most 72 bytes.");
+        }
+    }
+
+    private static MerchantManagementService.Registration registration(Business b, String email) {
+        return new MerchantManagementService.Registration(b.legalName(), b.registrationNumber(), b.countryCode(),
+                b.businessEvidenceRef(), b.ownershipEvidenceRef(), b.settlementEvidenceRef(), email);
+    }
+
+    private String writeBusiness(Business business) {
+        try { return json.writeValueAsString(business); }
+        catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException(e); }
+    }
+
+    private Business readBusiness(String business) {
+        try { return json.readValue(business, Business.class); }
+        catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException(e); }
+    }
+
+    private static final class PendingCredentials extends ResponseStatusException {
+        PendingCredentials() { super(HttpStatus.UNAUTHORIZED, "Sign-in details could not be verified."); }
+    }
+
+    private record Draft(String phone, String passwordHash, String business, UUID challengeId, int attempts) {}
 
     @Transactional
     InviteDelivery invite(UUID merchant, String actor, String email, Role role) {
