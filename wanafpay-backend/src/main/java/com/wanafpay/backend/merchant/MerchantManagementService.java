@@ -41,9 +41,8 @@ public class MerchantManagementService {
         this.passwords = passwords;
     }
 
-    @Transactional
-    public Merchant register(Registration request, String actor) {
-        String name = displayName(request.legalName(), 120);
+    public void validateRegistration(Registration request) {
+        displayName(request.legalName(), 120);
         String number = request.registrationNumber() == null ? ""
                 : request.registrationNumber().strip().toUpperCase(Locale.ROOT);
         if (!number.matches("[A-Z0-9][A-Z0-9 ./-]{1,59}")
@@ -53,6 +52,13 @@ public class MerchantManagementService {
         requireOpaqueRef(request.businessEvidenceRef());
         requireOpaqueRef(request.ownershipEvidenceRef());
         requireOpaqueRef(request.settlementEvidenceRef());
+    }
+
+    @Transactional
+    public Merchant register(Registration request, String actor) {
+        validateRegistration(request);
+        String name = request.legalName().strip();
+        String number = request.registrationNumber().strip().toUpperCase(Locale.ROOT);
         String owner = actor.equals(request.ownerUsername()) && actor.contains("@")
                 ? actor : localMerchantUser(request.ownerUsername());
 
