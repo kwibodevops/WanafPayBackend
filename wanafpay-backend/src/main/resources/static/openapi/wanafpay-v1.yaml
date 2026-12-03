@@ -2602,6 +2602,359 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CrossBorderSettlementRequest'
+  /v1/merchant-auth/registration:
+    post:
+      operationId: createMerchantRegistrationDraft
+      summary: Save a pending registration and request both OTPs
+      tags:
+      - Merchant accounts
+      security: []
+      parameters:
+      - in: header
+        name: X-WanafPay-Web
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - phone
+              - password
+              - business
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 100
+                phone:
+                  type: string
+                  example: '+255712345678'
+                password:
+                  type: string
+                  format: password
+                  writeOnly: true
+                  minLength: 12
+                  description: At most 72 UTF-8 bytes.
+                business:
+                  type: object
+                  required:
+                  - legalName
+                  - registrationNumber
+                  - countryCode
+                  - businessEvidenceRef
+                  - ownershipEvidenceRef
+                  - settlementEvidenceRef
+                  properties:
+                    legalName:
+                      type: string
+                    registrationNumber:
+                      type: string
+                    countryCode:
+                      type: string
+                    businessEvidenceRef:
+                      type: string
+                    ownershipEvidenceRef:
+                      type: string
+                    settlementEvidenceRef:
+                      type: string
+      responses:
+        '202':
+          description: Save a pending registration and request both OTPs
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - challengeId
+                properties:
+                  challengeId:
+                    type: string
+                    format: uuid
+        '400':
+          description: Invalid request or invalid verification codes
+        '409':
+          description: Conflicting account or business
+        '429':
+          description: Retry later
+        '503':
+          description: Registration or delivery unavailable
+  /v1/merchant-auth/registration/resume:
+    post:
+      operationId: resumeMerchantRegistration
+      summary: Find the current challenge with the pending account credentials
+      tags:
+      - Merchant accounts
+      security: []
+      parameters:
+      - in: header
+        name: X-WanafPay-Web
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 100
+                password:
+                  type: string
+                  format: password
+                  writeOnly: true
+      responses:
+        '200':
+          description: Find the current challenge with the pending account credentials
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - challengeId
+                properties:
+                  challengeId:
+                    type: string
+                    format: uuid
+        '400':
+          description: Invalid request or invalid verification codes
+        '401':
+          description: Pending registration credentials rejected
+        '429':
+          description: Retry later
+        '503':
+          description: Registration or delivery unavailable
+  /v1/merchant-auth/registration/resend:
+    post:
+      operationId: resendMerchantRegistration
+      summary: Send new registration codes
+      tags:
+      - Merchant accounts
+      security: []
+      parameters:
+      - in: header
+        name: X-WanafPay-Web
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 100
+                password:
+                  type: string
+                  format: password
+                  writeOnly: true
+      responses:
+        '202':
+          description: Send new registration codes
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - challengeId
+                properties:
+                  challengeId:
+                    type: string
+                    format: uuid
+        '400':
+          description: Invalid request or invalid verification codes
+        '401':
+          description: Pending registration credentials rejected
+        '429':
+          description: Retry later
+        '503':
+          description: Registration or delivery unavailable
+  /v1/merchant-auth/registration/verify:
+    post:
+      operationId: verifyMerchantRegistration
+      summary: Activate the account and create a merchant workspace
+      tags:
+      - Merchant accounts
+      security: []
+      parameters:
+      - in: header
+        name: X-WanafPay-Web
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              - challengeId
+              - emailCode
+              - smsCode
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 100
+                password:
+                  type: string
+                  format: password
+                  writeOnly: true
+                challengeId:
+                  type: string
+                  format: uuid
+                emailCode:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                  writeOnly: true
+                smsCode:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                  writeOnly: true
+      responses:
+        '201':
+          description: Activate the account and create a merchant workspace
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - merchantId
+                properties:
+                  merchantId:
+                    type: string
+                    format: uuid
+        '400':
+          description: Invalid request or invalid verification codes
+        '401':
+          description: Pending registration credentials rejected
+        '409':
+          description: Conflicting account or business
+        '429':
+          description: Retry later
+        '503':
+          description: Registration or delivery unavailable
+  /v1/merchant-auth/password-reset:
+    post:
+      operationId: requestMerchantPasswordReset
+      summary: Request codes for the recorded email and phone
+      tags:
+      - Merchant accounts
+      security: []
+      parameters:
+      - in: header
+        name: X-WanafPay-Web
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 100
+      responses:
+        '202':
+          description: Request codes for the recorded email and phone
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - challengeId
+                properties:
+                  challengeId:
+                    type: string
+                    format: uuid
+  /v1/merchant-auth/password-reset/verify:
+    post:
+      operationId: confirmMerchantPasswordReset
+      summary: Verify both codes and replace the password
+      tags:
+      - Merchant accounts
+      security: []
+      parameters:
+      - in: header
+        name: X-WanafPay-Web
+        required: true
+        schema:
+          type: string
+          enum:
+          - 'true'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - challengeId
+              - emailCode
+              - smsCode
+              - password
+              properties:
+                challengeId:
+                  type: string
+                  format: uuid
+                emailCode:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                  writeOnly: true
+                smsCode:
+                  type: string
+                  pattern: ^[0-9]{6}$
+                  writeOnly: true
+                password:
+                  type: string
+                  format: password
+                  writeOnly: true
+                  minLength: 12
+                  description: At most 72 UTF-8 bytes.
+      responses:
+        '204':
+          description: Verify both codes and replace the password
+        '400':
+          description: Invalid request or invalid verification codes
+        '409':
+          description: Conflicting account or business
   /v1/merchant-auth/challenges:
     post:
       tags:

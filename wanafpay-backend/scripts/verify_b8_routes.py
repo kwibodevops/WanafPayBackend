@@ -49,7 +49,7 @@ def fund(api, sender, country, amount):
     require(0 < amount <= CAP[country], "funding amount exceeds test cap")
     path = root(sender) + "/funding"
     pending = api.expect("POST", path, 200,
-                         {"operation": "TOP_UP", "requestReference": reference(), "amountMinor": amount})
+                        {"operation": "TOP_UP", "requestReference": reference(), "amountMinor": amount})
     balance(api, sender, 0)
     confirm(api, f"{path}/{pending['id']}", pending, country, amount)
     balance(api, sender, amount)
@@ -61,7 +61,7 @@ def domestic(api, country):
     fund(api, sender, country, amount)
     path = root(sender) + "/transfers/domestic"
     pending = api.expect("POST", path, 200, {"recipientCustomerId": recipient,
-                         "requestReference": reference(), "amountMinor": amount})
+                        "requestReference": reference(), "amountMinor": amount})
     balance(api, sender, amount, amount)
     balance(api, recipient, 0)
     path += f"/{pending['id']}"
@@ -77,7 +77,7 @@ def cross_border(api, source, destination):
     path = root(sender) + "/transfers/cross-border"
     amount = CROSS_BORDER[source]
     quote = api.expect("POST", path + "/quotes", 200,
-                       {"recipientCustomerId": recipient, "requestReference": reference(), "sendAmountMinor": amount})
+                    {"recipientCustomerId": recipient, "requestReference": reference(), "sendAmountMinor": amount})
     require((quote["sourcePartner"], quote["sourceCurrency"]) == PARTNERS[source]
             and (quote["destinationPartner"], quote["destinationCurrency"]) == PARTNERS[destination],
             "quote routed to the wrong partners or currencies")
@@ -87,7 +87,7 @@ def cross_border(api, source, destination):
             and 0 < credit <= CAP[destination], "quote falls outside low-value test limits")
     fund(api, sender, source, debit)
     view = api.expect("POST", path, 200, {"quoteId": quote["id"], "requestReference": reference(),
-                      "purposeCode": "PERSONAL_TRANSFER", "acceptedQuote": True})
+                    "purposeCode": "PERSONAL_TRANSFER", "acceptedQuote": True})
     transfer_id = view["transfer"]["id"]
     path += f"/{transfer_id}"
     pending = api.expect("GET", path, 200)
@@ -98,7 +98,7 @@ def cross_border(api, source, destination):
     attempt = pending["attempts"][0]["id"]
     sending, receiving = reference(), reference()
     accepted = api.expect("POST", f"{path}/attempts/{attempt}/outcome", 200,
-                          {"status": "ACCEPTED", "sendingPartnerReference": sending})
+                        {"status": "ACCEPTED", "sendingPartnerReference": sending})
     require(accepted["transfer"]["status"] == "ACCEPTED", "acceptance was not recorded")
     balance(api, sender, debit, debit)
     balance(api, recipient, 0)
@@ -135,7 +135,7 @@ def main():
             route = f"{source} -> {destination}"
             print(f"RUN SIMULATOR {route}", flush=True)
             result = (domestic(api, source) if source == destination
-                      else cross_border(api, source, destination))
+                    else cross_border(api, source, destination))
             print(f"PASS SIMULATOR {route} {result}", flush=True)
     except (TestFailure, KeyError) as failure:
         parser.exit(1, f"FAIL {failure}\n")
