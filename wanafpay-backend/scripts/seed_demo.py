@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Seed WanafPay merchant demo data in the local wanafpay_demo database."""
+"""Seed WanafPay merchant demo data in a selected local development database."""
 
 import argparse
 import base64
@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from getpass import getpass
 import json
 import os
+import re
 import subprocess
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -21,8 +22,23 @@ OWNER = {"TZ": "owner.tz@example.test", "AE": "owner.ae@example.test"}
 FIXTURES = """
 DO $$
 BEGIN
-    IF current_database() <> 'wanafpay_demo' THEN
-        RAISE EXCEPTION 'Use the dedicated wanafpay_demo database';
+    IF current_database() <> '__TARGET_DATABASE__' THEN
+        RAISE EXCEPTION 'Connected to a database other than the requested development database';
+    END IF;
+    IF EXISTS (
+        SELECT 1
+        FROM merchants m
+        JOIN (VALUES
+            ('TZ','DEMO-TZ-001','Demo Dar Market','owner.tz@example.test'),
+            ('AE','DEMO-AE-001','Demo Dubai Market','owner.ae@example.test'),
+            ('TZ','DEMO-TZ-002','Demo Pending Shop','owner.tz@example.test')
+        ) AS seed(country,number,name,owner)
+        ON m.country_code=seed.country AND m.registration_number=seed.number
+        WHERE m.legal_name IS DISTINCT FROM seed.name
+           OR m.submitted_by IS DISTINCT FROM seed.owner
+           OR m.business_evidence_ref IS DISTINCT FROM 'ref_demo_business'
+    ) THEN
+        RAISE EXCEPTION 'A demo registration number belongs to an existing non-demo merchant';
     END IF;
 END
 $$;
@@ -131,11 +147,11 @@ class StaffClient(Simulator):
         return self.expect(method, self.prefix + path, 200, body)
 
 
-def psql(username, password, command):
+def psql(database, username, password, command):
     env = {**os.environ, "PGPASSWORD": password}
     result = subprocess.run(
         ["psql", "-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1",
-         "-p", "5432", "-U", username, "-d", DB, "--single-transaction", "-f", "-"],
+         "-p", "5432", "-U", username, "-d", database, "--single-transaction", "-f", "-"],
         input=command, text=True, env=env, capture_output=True, check=False,
     )
     if result.returncode:
@@ -178,29 +194,37 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db-user", default="wanafpay")
     parser.add_argument("--users-only", action="store_true", help="seed workspace fixtures without calling the simulator")
+    parser.add_argument("--db-name", default=DB, help="local development database (default: wanafpay_demo)")
     args = parser.parse_args()
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_-]{0,62}", args.db_name):
+        parser.error("use a database name made of letters, numbers, underscores, or hyphens")
+    if args.db_name.lower() in {"postgres", "template0", "template1"}:
+        parser.error("choose a WanafPay development database")
+    def run_sql(command):
+        return psql(args.db_name, args.db_user, db_password, command)
+
     db_password = getpass("PostgreSQL password: ")
     try:
-        psql(args.db_user, db_password, FIXTURES)
+        run_sql(FIXTURES.replace("__TARGET_DATABASE__", args.db_name))
         if not args.users_only:
             admin = StaffClient("admin", getpass("Local WanafPay admin password: "), "")
             admin.expect("GET", "/actuator/health", 200)
             clients = {}
             for country, owner in OWNER.items():
-                expected = psql(args.db_user, db_password, f"""
+                expected = run_sql(f"""
                     SELECT id FROM merchants WHERE country_code='{country}' AND registration_number='DEMO-{country}-001';
                 """)
                 merchant = StaffClient(owner, PASSWORD, f"/v1/merchants/{expected}")
                 workspaces = merchant.expect("GET", "/v1/merchant-auth/workspaces", 200)
                 require(any(item["merchantId"] == expected for item in workspaces),
-                        "The running backend is not using the seeded demo database.")
+                        "The running backend is not using the selected database or the demo login already has a different password.")
                 clients[country] = merchant
-            branch = psql(args.db_user, db_password, """
+            branch = run_sql("""
                 SELECT b.id FROM merchant_branches b JOIN merchants m ON m.id=b.merchant_id
                 WHERE m.country_code='TZ' AND m.registration_number='DEMO-TZ-001' AND b.name='Demo Counter';
             """)
             for country, currency in (("TZ", "TZS"), ("AE", "AED")):
-                psql(args.db_user, db_password, f"""
+                run_sql(f"""
                     INSERT INTO transaction_limit_versions(country_code,operation,max_amount_minor,created_by)
                     SELECT '{country}','MERCHANT_PAYMENT',100000,'admin'
                     WHERE NOT EXISTS (
