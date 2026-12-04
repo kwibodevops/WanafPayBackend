@@ -204,6 +204,14 @@ public class SecurityConfiguration {
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
                 MERCHANT_PATH + "/webhooks/events/{eventId}/deliver")
     };
+    private static final RequestMatcher[] MERCHANT_DASHBOARD_POSTS = {
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                MERCHANT_PATH + "/notifications/{notificationId}/read"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/notifications/read-all"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/support/tickets"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                MERCHANT_PATH + "/support/tickets/{ticketId}/messages")
+    };
     private static final RequestMatcher[] MERCHANT_INTEGRATION_ADMIN_POSTS = {
         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
                 "/v1/admin/merchants/{merchantId}/settlements/{settlementId}/outcome"),
@@ -264,6 +272,7 @@ public class SecurityConfiguration {
                         .ignoringRequestMatchers(SANDBOX_POST)
                         .ignoringRequestMatchers(MERCHANT_INTEGRATION_POSTS)
                         .ignoringRequestMatchers(MERCHANT_INTEGRATION_ADMIN_POSTS)
+                        .ignoringRequestMatchers(MERCHANT_DASHBOARD_POSTS)
                         .ignoringRequestMatchers(RECONCILIATION_POST)
                         .ignoringRequestMatchers(SUPPORT_POSTS)
                         .ignoringRequestMatchers(ADJUSTMENT_PROPOSE, ADJUSTMENT_DECIDE, NOTIFICATION_READ))
@@ -316,6 +325,10 @@ public class SecurityConfiguration {
                         .requestMatchers(CHECKOUT_MERCHANT_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
                         .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/payments", MERCHANT_PATH + "/payments/{paymentId}")
                                 .hasAnyRole("OPERATOR", "MERCHANT_USER")
+                        .requestMatchers(MERCHANT_DASHBOARD_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
+                        .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/overview", MERCHANT_PATH + "/fx-rates",
+                                MERCHANT_PATH + "/notifications", MERCHANT_PATH + "/support/tickets",
+                                MERCHANT_PATH + "/support/tickets/{ticketId}").hasAnyRole("OPERATOR", "MERCHANT_USER")
                         .requestMatchers(HttpMethod.GET, "/v1/pay/{token}").permitAll()
                         .requestMatchers(MERCHANT_OWNER_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
                         .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/kyb/evidence",
