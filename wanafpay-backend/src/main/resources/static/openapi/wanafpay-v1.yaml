@@ -2635,7 +2635,7 @@ paths:
                   maxLength: 100
                 phone:
                   type: string
-                  example: '+2556940218'
+                  example: '+255712345678'
                 password:
                   type: string
                   format: password
@@ -4593,6 +4593,87 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CheckoutConfirmRequest'
+  /v1/merchants/{merchantId}/payments:
+    get:
+      operationId: listMerchantPayments
+      summary: List confirmed merchant payments
+      description: Returns merchant checkout payments. Cashiers can only read their
+        own branch. Developer sandbox payments are excluded.
+      security:
+      - onboardingAdminBasic: []
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          default: 0
+      responses:
+        '200':
+          description: Up to 25 confirmed merchant payments
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - hasMore
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - orderReference
+                      - requestReference
+                      - currencyCode
+                      - confirmedAt
+                      - amountMinor
+                      - refundedMinor
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        orderReference:
+                          type: string
+                        requestReference:
+                          type: string
+                        currencyCode:
+                          type: string
+                        confirmedAt:
+                          type: string
+                          format: date-time
+                        amountMinor:
+                          type: integer
+                          format: int64
+                        refundedMinor:
+                          type: integer
+                          format: int64
+                  hasMore:
+                    type: boolean
+        '400':
+          description: Invalid query
+        '401':
+          description: Sign-in required
+        '403':
+          description: Workspace permission required
+        '404':
+          description: Workspace unavailable
+        '503':
+          description: Checkout simulator unavailable
   /v1/merchants/{merchantId}/payments/{paymentId}:
     get:
       operationId: readMerchantPayment
@@ -9830,5 +9911,3 @@ components:
       - amountMinor
       - createdAt
       - readAt
-
-
