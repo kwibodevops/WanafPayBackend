@@ -521,6 +521,7 @@ public class MerchantCheckoutService {
             long amountMinor, String currencyCode, OffsetDateTime confirmedAt, long refundedMinor,
             Kind requestKind, String description, UUID branchId, String customerPhone, String customerCountry,
             PaymentStatus status) {}
+            
     /** total counts every payment that matches the filters, not just this page. */
     public record PaymentHistory(java.util.List<PaymentHistoryItem> items, boolean hasMore, long total) {}
     public record PaymentView(Payment payment, long refundedMinor, long refundableMinor, List<Refund> refunds) {}
