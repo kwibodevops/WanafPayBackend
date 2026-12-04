@@ -21,7 +21,7 @@ public class SupportService {
 
     private static final String CASE_FIELDS = """
             id, origin, topic, summary, transaction_reference, reconciliation_run_id, reconciliation_category,
-            reconciliation_reference, status, opened_by, assigned_to, opened_at, updated_at, resolved_at
+            reconciliation_reference, status, opened_by, assigned_to, opened_at, updated_at, resolved_at, merchant_id
             """;
     private final JdbcClient jdbc;
     private final InMemoryUserDetailsManager staff;
@@ -145,12 +145,14 @@ public class SupportService {
                 WHERE id=:id RETURNING
                 """ + CASE_FIELDS).param("id", id).param("status", next.name())
                 .param("assignee", assignee, java.sql.Types.VARCHAR).query(CaseRecord.class).single();
+        // A reply is shown to the merchant only when staff choose to share it on a merchant ticket.
+        boolean shared = current.merchantId() != null && Boolean.TRUE.equals(request.shareWithMerchant());
         jdbc.sql("""
-                INSERT INTO support_case_events (case_id,actor,action,note,assignee)
-                VALUES (:id,:actor,:action,:note,:assignee)
+                INSERT INTO support_case_events (case_id,actor,action,note,assignee,merchant_visible)
+                VALUES (:id,:actor,:action,:note,:assignee,:shared)
                 """).param("id", id).param("actor", actor).param("action", event)
                 .param("note", note, java.sql.Types.VARCHAR).param("assignee", assignee, java.sql.Types.VARCHAR)
-                .update();
+                .param("shared", shared).update();
         return updated;
     }
 
@@ -220,15 +222,16 @@ public class SupportService {
         return new ErrorResponseException(status, body, null);
     }
 
-    public enum Origin { MANUAL, RECONCILIATION }
+    public enum Origin { MANUAL, RECONCILIATION, MERCHANT }
     public enum Topic { PAYMENT, TRANSFER, PAYOUT, REFUND, RECONCILIATION, OTHER }
     public enum Status { OPEN, IN_PROGRESS, RESOLVED }
     public enum Action { ASSIGN, NOTE, RESOLVE, REOPEN }
     public record OpenRequest(Topic topic, String summary, String transactionReference) {}
-    public record ActionRequest(Action action, String assignee, String note) {}
+    public record ActionRequest(Action action, String assignee, String note, Boolean shareWithMerchant) {}
     public record CaseRecord(UUID id, Origin origin, Topic topic, String summary, String transactionReference,
             UUID reconciliationRunId, String reconciliationCategory, String reconciliationReference, Status status,
-            String openedBy, String assignedTo, OffsetDateTime openedAt, OffsetDateTime updatedAt, OffsetDateTime resolvedAt) {}
+            String openedBy, String assignedTo, OffsetDateTime openedAt, OffsetDateTime updatedAt, OffsetDateTime resolvedAt,
+            UUID merchantId) {}
     public record CaseEvent(long id, String actor, String action, String note, String assignee, OffsetDateTime occurredAt) {}
     public record Evidence(String partnerCode, String currencyCode, String statementReference, OffsetDateTime fromAt,
             OffsetDateTime toAt, String outcome, BigDecimal expectedAmountMinor, BigDecimal partnerAmountMinor,
