@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.wanafpay.backend.checkout.MerchantCheckoutService.ConfirmInput;
@@ -68,6 +69,14 @@ public class MerchantCheckoutController {
             @RequestBody ConfirmInput request, Principal principal) {
         requireLocal();
         return result(checkout.confirm(token, request, principal.getName()));
+    }
+
+    @GetMapping("/v1/merchants/{merchantId}/payments")
+    public ResponseEntity<MerchantCheckoutService.PaymentHistory> history(@PathVariable("merchantId") UUID merchantId,
+            @RequestParam(name = "search", required = false) String search,
+            @RequestParam(name = "offset", defaultValue = "0") int offset, Principal principal) {
+        requireLocal();
+        return result(checkout.history(merchantId, principal.getName(), search, offset));
     }
 
     @GetMapping("/v1/merchants/{merchantId}/payments/{paymentId}")
