@@ -314,7 +314,7 @@ public class SecurityConfiguration {
                         .requestMatchers(SANDBOX_POST).permitAll()
                         .requestMatchers(HttpMethod.GET, SANDBOX_REQUESTS + "/{token}").permitAll()
                         .requestMatchers(CHECKOUT_MERCHANT_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
-                        .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/payments/{paymentId}")
+                        .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/payments", MERCHANT_PATH + "/payments/{paymentId}")
                                 .hasAnyRole("OPERATOR", "MERCHANT_USER")
                         .requestMatchers(HttpMethod.GET, "/v1/pay/{token}").permitAll()
                         .requestMatchers(MERCHANT_OWNER_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
