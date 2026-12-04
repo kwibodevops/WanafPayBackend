@@ -74,9 +74,17 @@ public class MerchantCheckoutController {
     @GetMapping("/v1/merchants/{merchantId}/payments")
     public ResponseEntity<MerchantCheckoutService.PaymentHistory> history(@PathVariable("merchantId") UUID merchantId,
             @RequestParam(name = "search", required = false) String search,
+            @RequestParam(name = "from", required = false)
+                @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+                java.time.LocalDate from,
+            @RequestParam(name = "to", required = false)
+                @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+                java.time.LocalDate to,
+            @RequestParam(name = "status", required = false) MerchantCheckoutService.PaymentStatus status,
             @RequestParam(name = "offset", defaultValue = "0") int offset, Principal principal) {
         requireLocal();
-        return result(checkout.history(merchantId, principal.getName(), search, offset));
+        return result(checkout.history(merchantId, principal.getName(),
+                new MerchantCheckoutService.HistoryQuery(search, from, to, status), offset));
     }
 
     @GetMapping("/v1/merchants/{merchantId}/payments/{paymentId}")
