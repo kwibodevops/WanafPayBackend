@@ -219,6 +219,36 @@ public class MerchantCheckoutService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PaymentHistory history(UUID merchantId, String actor, String search, int offset) {
+        String term = search == null ? "" : search.strip();
+        if (offset < 0 || offset > 100_000 || term.length() > 100) {
+            throw problem(HttpStatus.BAD_REQUEST, "INVALID_PAYMENT_HISTORY_QUERY", "Use a search term up to 100 characters and a valid offset.");
+        }
+        merchant(merchantId, false);
+        Staff member = staff(merchantId, actor);
+        if (!java.util.Set.of("OWNER", "FINANCE", "SUPPORT", "CASHIER").contains(member.role())) {
+            throw denied();
+        }
+        var items = jdbc.sql("""
+                SELECT p.id, r.order_reference, p.request_reference, p.amount_minor, p.currency_code, p.confirmed_at,
+                       COALESCE((SELECT sum(f.amount_minor) FROM merchant_refunds f
+                           WHERE f.merchant_id=p.merchant_id AND f.payment_id=p.id), 0) AS refunded_minor
+                FROM merchant_payments p
+                JOIN merchant_payment_requests r ON r.id=p.request_id AND r.merchant_id=p.merchant_id
+                WHERE p.merchant_id=:merchant AND NOT r.sandbox_developer
+                    AND (:role <> 'CASHIER' OR r.branch_id=:branch)
+                    AND (:term='' OR strpos(lower(r.order_reference), lower(:term))>0
+                        OR strpos(lower(p.request_reference), lower(:term))>0 OR p.id::text=lower(:term))
+                ORDER BY p.confirmed_at DESC,p.id DESC
+                LIMIT 26 OFFSET :offset
+                """).param("merchant", merchantId).param("role", member.role())
+                .param("branch", member.branchId(), java.sql.Types.OTHER).param("term", term).param("offset", offset)
+                .query(PaymentHistoryItem.class).list();
+        boolean hasMore = items.size() > 25 && offset + 25 <= 100_000;
+        return new PaymentHistory(items.subList(0, Math.min(25, items.size())), hasMore);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PaymentView payment(UUID merchantId, UUID paymentId, String actor) {
         merchant(merchantId, false);
         Payment payment = findPayment(merchantId, paymentId);
@@ -446,6 +476,9 @@ public class MerchantCheckoutService {
             long amountMinor, String currencyCode, UUID journalId, OffsetDateTime confirmedAt) {}
     public record Refund(UUID id, UUID paymentId, UUID merchantId, String requestReference, long amountMinor,
             Long requestedAmountMinor, String reasonCode, UUID journalId, OffsetDateTime refundedAt) {}
+    public record PaymentHistoryItem(UUID id, String orderReference, String requestReference,
+            long amountMinor, String currencyCode, OffsetDateTime confirmedAt, long refundedMinor) {}
+    public record PaymentHistory(java.util.List<PaymentHistoryItem> items, boolean hasMore) {}
     public record PaymentView(Payment payment, long refundedMinor, long refundableMinor, List<Refund> refunds) {}
     private record Merchant(UUID id, String legalName, String kybStatus, String currencyCode) {}
     private record Staff(String role, UUID branchId) {}
