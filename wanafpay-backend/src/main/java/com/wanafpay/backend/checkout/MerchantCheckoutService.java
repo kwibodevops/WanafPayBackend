@@ -220,32 +220,70 @@ public class MerchantCheckoutService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PaymentHistory history(UUID merchantId, String actor, String search, int offset) {
-        String term = search == null ? "" : search.strip();
-        if (offset < 0 || offset > 100_000 || term.length() > 100) {
-            throw problem(HttpStatus.BAD_REQUEST, "INVALID_PAYMENT_HISTORY_QUERY", "Use a search term up to 100 characters and a valid offset.");
+        return history(merchantId, actor, new HistoryQuery(search, null, null, null), offset);
+    }
+
+    /**
+     * Payment list for the dashboard. from/to are calendar days in the merchant's market time zone
+     * (both inclusive). status filters on refunds: PAID (none), PARTIALLY_REFUNDED or REFUNDED.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PaymentHistory history(UUID merchantId, String actor, HistoryQuery query, int offset) {
+        String term = query.search() == null ? "" : query.search().strip();
+        if (offset < 0 || offset > 100_000 || term.length() > 100
+                || (query.from() != null && query.to() != null && query.from().isAfter(query.to()))) {
+            throw problem(HttpStatus.BAD_REQUEST, "INVALID_PAYMENT_HISTORY_QUERY",
+                    "Use a search term up to 100 characters, a valid offset and a start date before the end date.");
         }
         merchant(merchantId, false);
         Staff member = staff(merchantId, actor);
         if (!java.util.Set.of("OWNER", "FINANCE", "SUPPORT", "CASHIER").contains(member.role())) {
             throw denied();
         }
-        var items = jdbc.sql("""
-                SELECT p.id, r.order_reference, p.request_reference, p.amount_minor, p.currency_code, p.confirmed_at,
-                       COALESCE((SELECT sum(f.amount_minor) FROM merchant_refunds f
-                           WHERE f.merchant_id=p.merchant_id AND f.payment_id=p.id), 0) AS refunded_minor
-                FROM merchant_payments p
-                JOIN merchant_payment_requests r ON r.id=p.request_id AND r.merchant_id=p.merchant_id
-                WHERE p.merchant_id=:merchant AND NOT r.sandbox_developer
-                    AND (:role <> 'CASHIER' OR r.branch_id=:branch)
-                    AND (:term='' OR strpos(lower(r.order_reference), lower(:term))>0
-                        OR strpos(lower(p.request_reference), lower(:term))>0 OR p.id::text=lower(:term))
-                ORDER BY p.confirmed_at DESC,p.id DESC
-                LIMIT 26 OFFSET :offset
-                """).param("merchant", merchantId).param("role", member.role())
-                .param("branch", member.branchId(), java.sql.Types.OTHER).param("term", term).param("offset", offset)
-                .query(PaymentHistoryItem.class).list();
+        String filtered = """
+                WITH listed AS (
+                    SELECT p.id, r.order_reference, p.request_reference, p.amount_minor, p.currency_code, p.confirmed_at,
+                           r.kind AS request_kind, r.description, r.branch_id,
+                           left(c.phone, 4) || ' ' || substr(c.phone, 5, 3) || ' *** ' || right(c.phone, 3) AS customer_phone,
+                           c.country_code AS customer_country,
+                           COALESCE((SELECT sum(f.amount_minor) FROM merchant_refunds f
+                               WHERE f.merchant_id=p.merchant_id AND f.payment_id=p.id), 0) AS refunded_minor
+                    FROM merchant_payments p
+                    JOIN merchant_payment_requests r ON r.id=p.request_id AND r.merchant_id=p.merchant_id
+                    JOIN merchants m ON m.id=p.merchant_id
+                    JOIN customers c ON c.id=p.customer_id
+                    WHERE p.merchant_id=:merchant AND NOT r.sandbox_developer
+                        AND (:role <> 'CASHIER' OR r.branch_id=:branch)
+                        AND (:term='' OR strpos(lower(r.order_reference), lower(:term))>0
+                            OR strpos(lower(p.request_reference), lower(:term))>0 OR p.id::text=lower(:term)
+                            OR strpos(lower(r.description), lower(:term))>0)
+                        AND (CAST(:fromDay AS date) IS NULL OR p.confirmed_at >= (CAST(:fromDay AS timestamp)
+                            AT TIME ZONE (CASE m.country_code WHEN 'TZ' THEN 'Africa/Dar_es_Salaam'
+                                WHEN 'AE' THEN 'Asia/Dubai' ELSE 'UTC' END)))
+                        AND (CAST(:toDay AS date) IS NULL OR p.confirmed_at < ((CAST(:toDay AS timestamp) + interval '1 day')
+                            AT TIME ZONE (CASE m.country_code WHEN 'TZ' THEN 'Africa/Dar_es_Salaam'
+                                WHEN 'AE' THEN 'Asia/Dubai' ELSE 'UTC' END)))
+                ), statused AS (
+                    SELECT listed.*, CASE WHEN refunded_minor = 0 THEN 'PAID'
+                        WHEN refunded_minor < amount_minor THEN 'PARTIALLY_REFUNDED' ELSE 'REFUNDED' END AS status
+                    FROM listed
+                )
+                SELECT %s FROM statused WHERE (CAST(:status AS text) IS NULL OR status = :status) %s
+                """;
+        var items = bindHistory(jdbc.sql(filtered.formatted("*", "ORDER BY confirmed_at DESC, id DESC LIMIT 26 OFFSET :offset")),
+                merchantId, member, term, query).param("offset", offset).query(PaymentHistoryItem.class).list();
+        long total = bindHistory(jdbc.sql(filtered.formatted("count(*)", "")), merchantId, member, term, query)
+                .query(Long.class).single();
         boolean hasMore = items.size() > 25 && offset + 25 <= 100_000;
-        return new PaymentHistory(items.subList(0, Math.min(25, items.size())), hasMore);
+        return new PaymentHistory(items.subList(0, Math.min(25, items.size())), hasMore, total);
+    }
+
+    private static JdbcClient.StatementSpec bindHistory(JdbcClient.StatementSpec spec, UUID merchantId, Staff member,
+            String term, HistoryQuery query) {
+        return spec.param("merchant", merchantId).param("role", member.role())
+                .param("branch", member.branchId(), java.sql.Types.OTHER).param("term", term)
+                .param("fromDay", query.from(), java.sql.Types.DATE).param("toDay", query.to(), java.sql.Types.DATE)
+                .param("status", query.status() == null ? null : query.status().name(), java.sql.Types.VARCHAR);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -476,9 +514,15 @@ public class MerchantCheckoutService {
             long amountMinor, String currencyCode, UUID journalId, OffsetDateTime confirmedAt) {}
     public record Refund(UUID id, UUID paymentId, UUID merchantId, String requestReference, long amountMinor,
             Long requestedAmountMinor, String reasonCode, UUID journalId, OffsetDateTime refundedAt) {}
+    public enum PaymentStatus { PAID, PARTIALLY_REFUNDED, REFUNDED }
+    public record HistoryQuery(String search, java.time.LocalDate from, java.time.LocalDate to, PaymentStatus status) {}
+    /** customerPhone is masked, for example "+255 712 *** 481". requestKind tells how the customer paid. */
     public record PaymentHistoryItem(UUID id, String orderReference, String requestReference,
-            long amountMinor, String currencyCode, OffsetDateTime confirmedAt, long refundedMinor) {}
-    public record PaymentHistory(java.util.List<PaymentHistoryItem> items, boolean hasMore) {}
+            long amountMinor, String currencyCode, OffsetDateTime confirmedAt, long refundedMinor,
+            Kind requestKind, String description, UUID branchId, String customerPhone, String customerCountry,
+            PaymentStatus status) {}
+    /** total counts every payment that matches the filters, not just this page. */
+    public record PaymentHistory(java.util.List<PaymentHistoryItem> items, boolean hasMore, long total) {}
     public record PaymentView(Payment payment, long refundedMinor, long refundableMinor, List<Refund> refunds) {}
     private record Merchant(UUID id, String legalName, String kybStatus, String currencyCode) {}
     private record Staff(String role, UUID branchId) {}
