@@ -1,0 +1,835 @@
+diff -ru rev/be/src/main/java/com/wanafpay/backend/checkout/MerchantCheckoutController.java work/be/src/main/java/com/wanafpay/backend/checkout/MerchantCheckoutController.java
+--- rev/be/src/main/java/com/wanafpay/backend/checkout/MerchantCheckoutController.java	2026-12-04 14:05:56.000000000 +0300
++++ work/be/src/main/java/com/wanafpay/backend/checkout/MerchantCheckoutController.java	2026-12-04 17:27:32.436110985 +0300
+@@ -74,9 +74,17 @@
+     @GetMapping("/v1/merchants/{merchantId}/payments")
+     public ResponseEntity<MerchantCheckoutService.PaymentHistory> history(@PathVariable("merchantId") UUID merchantId,
+             @RequestParam(name = "search", required = false) String search,
++            @RequestParam(name = "from", required = false)
++                @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
++                java.time.LocalDate from,
++            @RequestParam(name = "to", required = false)
++                @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
++                java.time.LocalDate to,
++            @RequestParam(name = "status", required = false) MerchantCheckoutService.PaymentStatus status,
+             @RequestParam(name = "offset", defaultValue = "0") int offset, Principal principal) {
+         requireLocal();
+-        return result(checkout.history(merchantId, principal.getName(), search, offset));
++        return result(checkout.history(merchantId, principal.getName(),
++                new MerchantCheckoutService.HistoryQuery(search, from, to, status), offset));
+     }
+ 
+     @GetMapping("/v1/merchants/{merchantId}/payments/{paymentId}")
+diff -ru rev/be/src/main/java/com/wanafpay/backend/checkout/MerchantCheckoutService.java work/be/src/main/java/com/wanafpay/backend/checkout/MerchantCheckoutService.java
+--- rev/be/src/main/java/com/wanafpay/backend/checkout/MerchantCheckoutService.java	2026-12-04 14:05:32.000000000 +0300
++++ work/be/src/main/java/com/wanafpay/backend/checkout/MerchantCheckoutService.java	2026-12-04 17:27:24.927008124 +0300
+@@ -220,32 +220,70 @@
+ 
+     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+     public PaymentHistory history(UUID merchantId, String actor, String search, int offset) {
+-        String term = search == null ? "" : search.strip();
+-        if (offset < 0 || offset > 100_000 || term.length() > 100) {
+-            throw problem(HttpStatus.BAD_REQUEST, "INVALID_PAYMENT_HISTORY_QUERY", "Use a search term up to 100 characters and a valid offset.");
++        return history(merchantId, actor, new HistoryQuery(search, null, null, null), offset);
++    }
++
++    /**
++     * Payment list for the dashboard. from/to are calendar days in the merchant's market time zone
++     * (both inclusive). status filters on refunds: PAID (none), PARTIALLY_REFUNDED or REFUNDED.
++     */
++    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
++    public PaymentHistory history(UUID merchantId, String actor, HistoryQuery query, int offset) {
++        String term = query.search() == null ? "" : query.search().strip();
++        if (offset < 0 || offset > 100_000 || term.length() > 100
++                || (query.from() != null && query.to() != null && query.from().isAfter(query.to()))) {
++            throw problem(HttpStatus.BAD_REQUEST, "INVALID_PAYMENT_HISTORY_QUERY",
++                    "Use a search term up to 100 characters, a valid offset and a start date before the end date.");
+         }
+         merchant(merchantId, false);
+         Staff member = staff(merchantId, actor);
+         if (!java.util.Set.of("OWNER", "FINANCE", "SUPPORT", "CASHIER").contains(member.role())) {
+             throw denied();
+         }
+-        var items = jdbc.sql("""
+-                SELECT p.id, r.order_reference, p.request_reference, p.amount_minor, p.currency_code, p.confirmed_at,
+-                       COALESCE((SELECT sum(f.amount_minor) FROM merchant_refunds f
+-                           WHERE f.merchant_id=p.merchant_id AND f.payment_id=p.id), 0) AS refunded_minor
+-                FROM merchant_payments p
+-                JOIN merchant_payment_requests r ON r.id=p.request_id AND r.merchant_id=p.merchant_id
+-                WHERE p.merchant_id=:merchant AND NOT r.sandbox_developer
+-                    AND (:role <> 'CASHIER' OR r.branch_id=:branch)
+-                    AND (:term='' OR strpos(lower(r.order_reference), lower(:term))>0
+-                        OR strpos(lower(p.request_reference), lower(:term))>0 OR p.id::text=lower(:term))
+-                ORDER BY p.confirmed_at DESC,p.id DESC
+-                LIMIT 26 OFFSET :offset
+-                """).param("merchant", merchantId).param("role", member.role())
+-                .param("branch", member.branchId(), java.sql.Types.OTHER).param("term", term).param("offset", offset)
+-                .query(PaymentHistoryItem.class).list();
++        String filtered = """
++                WITH listed AS (
++                    SELECT p.id, r.order_reference, p.request_reference, p.amount_minor, p.currency_code, p.confirmed_at,
++                           r.kind AS request_kind, r.description, r.branch_id,
++                           left(c.phone, 4) || ' ' || substr(c.phone, 5, 3) || ' *** ' || right(c.phone, 3) AS customer_phone,
++                           c.country_code AS customer_country,
++                           COALESCE((SELECT sum(f.amount_minor) FROM merchant_refunds f
++                               WHERE f.merchant_id=p.merchant_id AND f.payment_id=p.id), 0) AS refunded_minor
++                    FROM merchant_payments p
++                    JOIN merchant_payment_requests r ON r.id=p.request_id AND r.merchant_id=p.merchant_id
++                    JOIN merchants m ON m.id=p.merchant_id
++                    JOIN customers c ON c.id=p.customer_id
++                    WHERE p.merchant_id=:merchant AND NOT r.sandbox_developer
++                        AND (:role <> 'CASHIER' OR r.branch_id=:branch)
++                        AND (:term='' OR strpos(lower(r.order_reference), lower(:term))>0
++                            OR strpos(lower(p.request_reference), lower(:term))>0 OR p.id::text=lower(:term)
++                            OR strpos(lower(r.description), lower(:term))>0)
++                        AND (CAST(:fromDay AS date) IS NULL OR p.confirmed_at >= (CAST(:fromDay AS timestamp)
++                            AT TIME ZONE (CASE m.country_code WHEN 'TZ' THEN 'Africa/Dar_es_Salaam'
++                                WHEN 'AE' THEN 'Asia/Dubai' ELSE 'UTC' END)))
++                        AND (CAST(:toDay AS date) IS NULL OR p.confirmed_at < ((CAST(:toDay AS timestamp) + interval '1 day')
++                            AT TIME ZONE (CASE m.country_code WHEN 'TZ' THEN 'Africa/Dar_es_Salaam'
++                                WHEN 'AE' THEN 'Asia/Dubai' ELSE 'UTC' END)))
++                ), statused AS (
++                    SELECT listed.*, CASE WHEN refunded_minor = 0 THEN 'PAID'
++                        WHEN refunded_minor < amount_minor THEN 'PARTIALLY_REFUNDED' ELSE 'REFUNDED' END AS status
++                    FROM listed
++                )
++                SELECT %s FROM statused WHERE (CAST(:status AS text) IS NULL OR status = :status) %s
++                """;
++        var items = bindHistory(jdbc.sql(filtered.formatted("*", "ORDER BY confirmed_at DESC, id DESC LIMIT 26 OFFSET :offset")),
++                merchantId, member, term, query).param("offset", offset).query(PaymentHistoryItem.class).list();
++        long total = bindHistory(jdbc.sql(filtered.formatted("count(*)", "")), merchantId, member, term, query)
++                .query(Long.class).single();
+         boolean hasMore = items.size() > 25 && offset + 25 <= 100_000;
+-        return new PaymentHistory(items.subList(0, Math.min(25, items.size())), hasMore);
++        return new PaymentHistory(items.subList(0, Math.min(25, items.size())), hasMore, total);
++    }
++
++    private static JdbcClient.StatementSpec bindHistory(JdbcClient.StatementSpec spec, UUID merchantId, Staff member,
++            String term, HistoryQuery query) {
++        return spec.param("merchant", merchantId).param("role", member.role())
++                .param("branch", member.branchId(), java.sql.Types.OTHER).param("term", term)
++                .param("fromDay", query.from(), java.sql.Types.DATE).param("toDay", query.to(), java.sql.Types.DATE)
++                .param("status", query.status() == null ? null : query.status().name(), java.sql.Types.VARCHAR);
+     }
+ 
+     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+@@ -476,9 +514,15 @@
+             long amountMinor, String currencyCode, UUID journalId, OffsetDateTime confirmedAt) {}
+     public record Refund(UUID id, UUID paymentId, UUID merchantId, String requestReference, long amountMinor,
+             Long requestedAmountMinor, String reasonCode, UUID journalId, OffsetDateTime refundedAt) {}
++    public enum PaymentStatus { PAID, PARTIALLY_REFUNDED, REFUNDED }
++    public record HistoryQuery(String search, java.time.LocalDate from, java.time.LocalDate to, PaymentStatus status) {}
++    /** customerPhone is masked, for example "+255 712 *** 481". requestKind tells how the customer paid. */
+     public record PaymentHistoryItem(UUID id, String orderReference, String requestReference,
+-            long amountMinor, String currencyCode, OffsetDateTime confirmedAt, long refundedMinor) {}
+-    public record PaymentHistory(java.util.List<PaymentHistoryItem> items, boolean hasMore) {}
++            long amountMinor, String currencyCode, OffsetDateTime confirmedAt, long refundedMinor,
++            Kind requestKind, String description, UUID branchId, String customerPhone, String customerCountry,
++            PaymentStatus status) {}
++    /** total counts every payment that matches the filters, not just this page. */
++    public record PaymentHistory(java.util.List<PaymentHistoryItem> items, boolean hasMore, long total) {}
+     public record PaymentView(Payment payment, long refundedMinor, long refundableMinor, List<Refund> refunds) {}
+     private record Merchant(UUID id, String legalName, String kybStatus, String currencyCode) {}
+     private record Staff(String role, UUID branchId) {}
+Only in work/be/src/main/java/com/wanafpay/backend/crossborder: FxRateBoard.java
+Only in work/be/src/main/java/com/wanafpay/backend: merchantdashboard
+diff -ru rev/be/src/main/java/com/wanafpay/backend/security/SecurityConfiguration.java work/be/src/main/java/com/wanafpay/backend/security/SecurityConfiguration.java
+--- rev/be/src/main/java/com/wanafpay/backend/security/SecurityConfiguration.java	2026-12-04 14:04:44.000000000 +0300
++++ work/be/src/main/java/com/wanafpay/backend/security/SecurityConfiguration.java	2026-12-04 17:27:42.601108673 +0300
+@@ -204,6 +204,14 @@
+         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                 MERCHANT_PATH + "/webhooks/events/{eventId}/deliver")
+     };
++    private static final RequestMatcher[] MERCHANT_DASHBOARD_POSTS = {
++        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
++                MERCHANT_PATH + "/notifications/{notificationId}/read"),
++        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/notifications/read-all"),
++        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, MERCHANT_PATH + "/support/tickets"),
++        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
++                MERCHANT_PATH + "/support/tickets/{ticketId}/messages")
++    };
+     private static final RequestMatcher[] MERCHANT_INTEGRATION_ADMIN_POSTS = {
+         PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                 "/v1/admin/merchants/{merchantId}/settlements/{settlementId}/outcome"),
+@@ -264,6 +272,7 @@
+                         .ignoringRequestMatchers(SANDBOX_POST)
+                         .ignoringRequestMatchers(MERCHANT_INTEGRATION_POSTS)
+                         .ignoringRequestMatchers(MERCHANT_INTEGRATION_ADMIN_POSTS)
++                        .ignoringRequestMatchers(MERCHANT_DASHBOARD_POSTS)
+                         .ignoringRequestMatchers(RECONCILIATION_POST)
+                         .ignoringRequestMatchers(SUPPORT_POSTS)
+                         .ignoringRequestMatchers(ADJUSTMENT_PROPOSE, ADJUSTMENT_DECIDE, NOTIFICATION_READ))
+@@ -316,6 +325,10 @@
+                         .requestMatchers(CHECKOUT_MERCHANT_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
+                         .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/payments", MERCHANT_PATH + "/payments/{paymentId}")
+                                 .hasAnyRole("OPERATOR", "MERCHANT_USER")
++                        .requestMatchers(MERCHANT_DASHBOARD_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
++                        .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/overview", MERCHANT_PATH + "/fx-rates",
++                                MERCHANT_PATH + "/notifications", MERCHANT_PATH + "/support/tickets",
++                                MERCHANT_PATH + "/support/tickets/{ticketId}").hasAnyRole("OPERATOR", "MERCHANT_USER")
+                         .requestMatchers(HttpMethod.GET, "/v1/pay/{token}").permitAll()
+                         .requestMatchers(MERCHANT_OWNER_POSTS).hasAnyRole("OPERATOR", "MERCHANT_USER")
+                         .requestMatchers(HttpMethod.GET, MERCHANT_PATH + "/kyb/evidence",
+Only in work/be/src/main/java/com/wanafpay/backend/support: MerchantSupportController.java
+Only in work/be/src/main/java/com/wanafpay/backend/support: MerchantSupportService.java
+diff -ru rev/be/src/main/java/com/wanafpay/backend/support/SupportService.java work/be/src/main/java/com/wanafpay/backend/support/SupportService.java
+--- rev/be/src/main/java/com/wanafpay/backend/support/SupportService.java	2026-12-02 14:27:06.000000000 +0300
++++ work/be/src/main/java/com/wanafpay/backend/support/SupportService.java	2026-12-04 17:24:53.179279035 +0300
+@@ -21,7 +21,7 @@
+ 
+     private static final String CASE_FIELDS = """
+             id, origin, topic, summary, transaction_reference, reconciliation_run_id, reconciliation_category,
+-            reconciliation_reference, status, opened_by, assigned_to, opened_at, updated_at, resolved_at
++            reconciliation_reference, status, opened_by, assigned_to, opened_at, updated_at, resolved_at, merchant_id
+             """;
+     private final JdbcClient jdbc;
+     private final InMemoryUserDetailsManager staff;
+@@ -145,12 +145,14 @@
+                 WHERE id=:id RETURNING
+                 """ + CASE_FIELDS).param("id", id).param("status", next.name())
+                 .param("assignee", assignee, java.sql.Types.VARCHAR).query(CaseRecord.class).single();
++        // A reply is shown to the merchant only when staff choose to share it on a merchant ticket.
++        boolean shared = current.merchantId() != null && Boolean.TRUE.equals(request.shareWithMerchant());
+         jdbc.sql("""
+-                INSERT INTO support_case_events (case_id,actor,action,note,assignee)
+-                VALUES (:id,:actor,:action,:note,:assignee)
++                INSERT INTO support_case_events (case_id,actor,action,note,assignee,merchant_visible)
++                VALUES (:id,:actor,:action,:note,:assignee,:shared)
+                 """).param("id", id).param("actor", actor).param("action", event)
+                 .param("note", note, java.sql.Types.VARCHAR).param("assignee", assignee, java.sql.Types.VARCHAR)
+-                .update();
++                .param("shared", shared).update();
+         return updated;
+     }
+ 
+@@ -220,15 +222,16 @@
+         return new ErrorResponseException(status, body, null);
+     }
+ 
+-    public enum Origin { MANUAL, RECONCILIATION }
++    public enum Origin { MANUAL, RECONCILIATION, MERCHANT }
+     public enum Topic { PAYMENT, TRANSFER, PAYOUT, REFUND, RECONCILIATION, OTHER }
+     public enum Status { OPEN, IN_PROGRESS, RESOLVED }
+     public enum Action { ASSIGN, NOTE, RESOLVE, REOPEN }
+     public record OpenRequest(Topic topic, String summary, String transactionReference) {}
+-    public record ActionRequest(Action action, String assignee, String note) {}
++    public record ActionRequest(Action action, String assignee, String note, Boolean shareWithMerchant) {}
+     public record CaseRecord(UUID id, Origin origin, Topic topic, String summary, String transactionReference,
+             UUID reconciliationRunId, String reconciliationCategory, String reconciliationReference, Status status,
+-            String openedBy, String assignedTo, OffsetDateTime openedAt, OffsetDateTime updatedAt, OffsetDateTime resolvedAt) {}
++            String openedBy, String assignedTo, OffsetDateTime openedAt, OffsetDateTime updatedAt, OffsetDateTime resolvedAt,
++            UUID merchantId) {}
+     public record CaseEvent(long id, String actor, String action, String note, String assignee, OffsetDateTime occurredAt) {}
+     public record Evidence(String partnerCode, String currencyCode, String statementReference, OffsetDateTime fromAt,
+             OffsetDateTime toAt, String outcome, BigDecimal expectedAmountMinor, BigDecimal partnerAmountMinor,
+Only in work/be/src/main/resources/db/migration: V23__add_merchant_dashboard_support.sql
+diff -ru rev/be/src/main/resources/static/openapi/wanafpay-v1.yaml work/be/src/main/resources/static/openapi/wanafpay-v1.yaml
+--- rev/be/src/main/resources/static/openapi/wanafpay-v1.yaml	2026-12-04 14:03:57.000000000 +0300
++++ work/be/src/main/resources/static/openapi/wanafpay-v1.yaml	2026-12-04 17:29:15.393761210 +0300
+@@ -4610,9 +4610,27 @@
+           format: uuid
+       - name: search
+         in: query
++        description: Matches order reference, request reference, payment ID or description.
+         schema:
+           type: string
+           maxLength: 100
++      - name: from
++        in: query
++        description: First day to include, in the merchant's market time zone.
++        schema:
++          type: string
++          format: date
++      - name: to
++        in: query
++        description: Last day to include, in the merchant's market time zone.
++        schema:
++          type: string
++          format: date
++      - name: status
++        in: query
++        schema:
++          type: string
++          enum: [PAID, PARTIALLY_REFUNDED, REFUNDED]
+       - name: offset
+         in: query
+         schema:
+@@ -4662,8 +4680,29 @@
+                         refundedMinor:
+                           type: integer
+                           format: int64
++                        requestKind:
++                          type: string
++                          enum: [CHECKOUT, STATIC_QR, DYNAMIC_QR, PAYMENT_LINK, INVOICE]
++                        description:
++                          type: string
++                        branchId:
++                          type: string
++                          format: uuid
++                          nullable: true
++                        customerPhone:
++                          type: string
++                          description: Masked, for example "+255 712 *** 481".
++                        customerCountry:
++                          type: string
++                        status:
++                          type: string
++                          enum: [PAID, PARTIALLY_REFUNDED, REFUNDED]
+                   hasMore:
+                     type: boolean
++                  total:
++                    type: integer
++                    format: int64
++                    description: Number of payments that match the filters.
+         '400':
+           description: Invalid query
+         '401':
+@@ -6941,6 +6980,531 @@
+           enum:
+           - 'true'
+           default: 'true'
++  /v1/merchants/{merchantId}/overview:
++    get:
++      operationId: getMerchantOverview
++      summary: Dashboard overview for one merchant workspace
++      description: Balance, this month and last month totals, the last 14 days of payments,
++        pending settlements, live-access status and unread notifications. Money fields are null
++        when the member's role may not see them (balance and pendingSettlements need OWNER or FINANCE;
++        payment numbers need OWNER, FINANCE, SUPPORT or a CASHIER, who sees their own branch).
++        Days follow the market time zone.
++      security:
++      - merchantWebBasic: []
++      parameters:
++      - name: merchantId
++        in: path
++        required: true
++        schema:
++          type: string
++          format: uuid
++      responses:
++        '200':
++          description: Overview
++          content:
++            application/json:
++              schema:
++                type: object
++                properties:
++                  legalName: {type: string}
++                  currencyCode: {type: string}
++                  timeZone: {type: string}
++                  role: {type: string}
++                  kybStatus: {type: string, enum: [SUBMITTED, APPROVED, REJECTED]}
++                  liveAccessStatus: {type: string, enum: [NOT_REQUESTED, UNDER_REVIEW, APPROVED, DECLINED]}
++                  environment: {type: string, enum: [SANDBOX, LIVE]}
++                  balance:
++                    type: object
++                    nullable: true
++                    properties:
++                      currencyCode: {type: string}
++                      postedMinor: {type: number}
++                      reservedMinor: {type: number}
++                      availableMinor: {type: number}
++                  pendingSettlements:
++                    type: object
++                    nullable: true
++                    properties:
++                      count: {type: integer, format: int64}
++                      amountMinor: {type: integer, format: int64}
++                  thisMonth: {$ref: '#/components/schemas/MerchantOverviewPeriod'}
++                  lastMonth: {$ref: '#/components/schemas/MerchantOverviewPeriod'}
++                  daily:
++                    type: array
++                    nullable: true
++                    items:
++                      type: object
++                      properties:
++                        date: {type: string, format: date}
++                        paymentCount: {type: integer, format: int64}
++                        paymentsMinor: {type: integer, format: int64}
++                  unreadNotifications: {type: integer, format: int64}
++        '401':
++          description: Sign-in required
++        '403':
++          description: Not an active member of this workspace
++        '404':
++          description: Workspace unavailable
++  /v1/merchants/{merchantId}/fx-rates:
++    get:
++      operationId: getMerchantFxRates
++      summary: Current TZS and AED exchange rates (read only)
++      description: The rates the FX desk uses. source is SIMULATOR until a live rate provider is connected.
++        rate is the number of target units for one source unit; feeBps is the fee in basis points.
++      security:
++      - merchantWebBasic: []
++      parameters:
++      - name: merchantId
++        in: path
++        required: true
++        schema:
++          type: string
++          format: uuid
++      responses:
++        '200':
++          description: Rates
++          content:
++            application/json:
++              schema:
++                type: object
++                properties:
++                  source: {type: string}
++                  asOf: {type: string, format: date-time}
++                  rates:
++                    type: array
++                    items:
++                      type: object
++                      properties:
++                        sourceCurrency: {type: string}
++                        targetCurrency: {type: string}
++                        rate: {type: number}
++                        feeBps: {type: integer}
++        '401':
++          description: Sign-in required
++        '403':
++          description: Not an active member of this workspace
++        '404':
++          description: Workspace unavailable
++        '503':
++          description: Exchange rate settings are invalid
++  /v1/merchants/{merchantId}/notifications:
++    get:
++      operationId: listMerchantNotifications
++      summary: Notifications for the signed-in team member
++      description: Newest first, 20 per page. Each member sees the notifications their role allows,
++        and read state is kept per member.
++      security:
++      - merchantWebBasic: []
++      parameters:
++      - name: merchantId
++        in: path
++        required: true
++        schema:
++          type: string
++          format: uuid
++      - name: unreadOnly
++        in: query
++        schema: {type: boolean, default: false}
++      - name: offset
++        in: query
++        schema: {type: integer, minimum: 0, maximum: 100000, default: 0}
++      responses:
++        '200':
++          description: Notifications
++          content:
++            application/json:
++              schema:
++                type: object
++                properties:
++                  items:
++                    type: array
++                    items:
++                      type: object
++                      properties:
++                        id: {type: string, format: uuid}
++                        eventType:
++                          type: string
++                          enum: [PAYMENT_RECEIVED, REFUND_SENT, SETTLEMENT_CONFIRMED, SETTLEMENT_FAILED,
++                            KYB_APPROVED, KYB_REJECTED, LIVE_ACCESS_APPROVED, LIVE_ACCESS_DECLINED,
++                            SUPPORT_REPLY, SUPPORT_RESOLVED]
++                        subjectRef:
++                          type: string
++                          description: Payment, refund or settlement ID. For SUPPORT_* it is "ticketId:eventId".
++                        currencyCode: {type: string, nullable: true}
++                        amountMinor: {type: integer, format: int64, nullable: true}
++                        createdAt: {type: string, format: date-time}
++                        read: {type: boolean}
++                  hasMore: {type: boolean}
++                  unreadCount: {type: integer, format: int64}
++        '401':
++          description: Sign-in required
++        '403':
++          description: Not an active member of this workspace
++        '404':
++          description: Workspace unavailable
++  /v1/merchants/{merchantId}/notifications/{notificationId}/read:
++    post:
++      operationId: readMerchantNotification
++      summary: Mark one notification as read for the signed-in member
++      security:
++      - merchantWebBasic: []
++      parameters:
++      - name: merchantId
++        in: path
++        required: true
++        schema:
++          type: string
++          format: uuid
++      - name: notificationId
++        in: path
++        required: true
++        schema: {type: string, format: uuid}
++      - name: X-WanafPay-Web
++        in: header
++        required: true
++        schema:
++          type: string
++          enum: ['true']
++      responses:
++        '200':
++          description: The first page of notifications after the change
++          content:
++            application/json:
++              schema:
++                type: object
++                properties:
++                  items:
++                    type: array
++                    items:
++                      type: object
++                      properties:
++                        id: {type: string, format: uuid}
++                        eventType:
++                          type: string
++                          enum: [PAYMENT_RECEIVED, REFUND_SENT, SETTLEMENT_CONFIRMED, SETTLEMENT_FAILED,
++                            KYB_APPROVED, KYB_REJECTED, LIVE_ACCESS_APPROVED, LIVE_ACCESS_DECLINED,
++                            SUPPORT_REPLY, SUPPORT_RESOLVED]
++                        subjectRef:
++                          type: string
++                          description: Payment, refund or settlement ID. For SUPPORT_* it is "ticketId:eventId".
++                        currencyCode: {type: string, nullable: true}
++                        amountMinor: {type: integer, format: int64, nullable: true}
++                        createdAt: {type: string, format: date-time}
++                        read: {type: boolean}
++                  hasMore: {type: boolean}
++                  unreadCount: {type: integer, format: int64}
++        '401':
++          description: Sign-in required
++        '403':
++          description: Not an active member of this workspace
++        '404':
++          description: Workspace unavailable
++  /v1/merchants/{merchantId}/notifications/read-all:
++    post:
++      operationId: readAllMerchantNotifications
++      summary: Mark every visible notification as read for the signed-in member
++      security:
++      - merchantWebBasic: []
++      parameters:
++      - name: merchantId
++        in: path
++        required: true
++        schema:
++          type: string
++          format: uuid
++      - name: X-WanafPay-Web
++        in: header
++        required: true
++        schema:
++          type: string
++          enum: ['true']
++      responses:
++        '200':
++          description: The first page of notifications after the change
++          content:
++            application/json:
++              schema:
++                type: object
++                properties:
++                  items:
++                    type: array
++                    items:
++                      type: object
++                      properties:
++                        id: {type: string, format: uuid}
++                        eventType:
++                          type: string
++                          enum: [PAYMENT_RECEIVED, REFUND_SENT, SETTLEMENT_CONFIRMED, SETTLEMENT_FAILED,
++                            KYB_APPROVED, KYB_REJECTED, LIVE_ACCESS_APPROVED, LIVE_ACCESS_DECLINED,
++                            SUPPORT_REPLY, SUPPORT_RESOLVED]
++                        subjectRef:
++                          type: string
++                          description: Payment, refund or settlement ID. For SUPPORT_* it is "ticketId:eventId".
++                        currencyCode: {type: string, nullable: true}
++                        amountMinor: {type: integer, format: int64, nullable: true}
++                        createdAt: {type: string, format: date-time}
++                        read: {type: boolean}
++                  hasMore: {type: boolean}
++                  unreadCount: {type: integer, format: int64}
++        '401':
++          description: Sign-in required
++        '403':
++          description: Not an active member of this workspace
++        '404':
++          description: Workspace unavailable
++  /v1/merchants/{merchantId}/support/tickets:
++    get:
++      operationId: listMerchantSupportTickets
++      summary: Support tickets of this business
++      description: OWNER, FINANCE and SUPPORT see every ticket of the business; other roles see the ones they opened.
++      security:
++      - merchantWebBasic: []
++      parameters:
++      - name: merchantId
++        in: path
++        required: true
++        schema:
++          type: string
++          format: uuid
++      - name: status
++        in: query
++        schema: {type: string, enum: [OPEN, IN_PROGRESS, RESOLVED]}
++      - name: offset
++        in: query
++        schema: {type: integer, minimum: 0, maximum: 100000, default: 0}
++      responses:
++        '200':
++          description: Up to 20 tickets, most recently updated first
++          content:
++            application/json:
++              schema:
++                type: object
++                properties:
++                  items:
++                    type: array
++                    items:
++                      type: object
++                      properties:
++                        id: {type: string, format: uuid}
++                        topic: {type: string, enum: [PAYMENT, PAYOUT, REFUND, OTHER, TRANSFER, RECONCILIATION]}
++                        summary: {type: string}
++                        transactionReference: {type: string, nullable: true}
++                        status: {type: string, enum: [OPEN, IN_PROGRESS, RESOLVED]}
++                        openedBy: {type: string}
++                        openedAt: {type: string, format: date-time}
++                        updatedAt: {type: string, format: date-time}
++                        resolvedAt: {type: string, format: date-time, nullable: true}
++                        assigned: {type: boolean}
++                  hasMore: {type: boolean}
++        '401':
++          description: Sign-in required
++        '403':
++          description: Not an active member of this workspace
++        '404':
++          description: Workspace unavailable
++    post:
++      operationId: openMerchantSupportTicket
++      summary: Open a support ticket
++      description: The ticket joins the WanafPay support queue with origin MERCHANT. A business can have
++        up to 20 unresolved tickets.
++      security:
++      - merchantWebBasic: []
++      parameters:
++      - name: merchantId
++        in: path
++        required: true
++        schema:
++          type: string
++          format: uuid
++      - name: X-WanafPay-Web
++        in: header
++        required: true
++        schema:
++          type: string
++          enum: ['true']
++      requestBody:
++        required: true
++        content:
++          application/json:
++            schema:
++              type: object
++              required: [topic, summary, message]
++              properties:
++                topic: {type: string, enum: [PAYMENT, PAYOUT, REFUND, OTHER]}
++                summary: {type: string, maxLength: 180}
++                transactionReference: {type: string, maxLength: 150}
++                message: {type: string, maxLength: 2000}
++      responses:
++        '200':
++          description: The new ticket and its messages
++          content:
++            application/json:
++              schema:
++                type: object
++                properties:
++                  ticket:
++                    type: object
++                    properties:
++                      id: {type: string, format: uuid}
++                      topic: {type: string, enum: [PAYMENT, PAYOUT, REFUND, OTHER, TRANSFER, RECONCILIATION]}
++                      summary: {type: string}
++                      transactionReference: {type: string, nullable: true}
++                      status: {type: string, enum: [OPEN, IN_PROGRESS, RESOLVED]}
++                      openedBy: {type: string}
++                      openedAt: {type: string, format: date-time}
++                      updatedAt: {type: string, format: date-time}
++                      resolvedAt: {type: string, format: date-time, nullable: true}
++                      assigned: {type: boolean}
++                  messages:
++                    type: array
++                    items:
++                      type: object
++                      properties:
++                        id: {type: integer, format: int64}
++                        action: {type: string, enum: [OPENED, ASSIGNED, NOTE, RESOLVED, REOPENED]}
++                        occurredAt: {type: string, format: date-time}
++                        sender: {type: string, enum: [MERCHANT, WANAFPAY]}
++                        author: {type: string, nullable: true, description: Team member email for MERCHANT messages.}
++                        note: {type: string, nullable: true}
++        '400':
++          description: Invalid ticket
++        '409':
++          description: Too many unresolved tickets
++        '401':
++          description: Sign-in required
++        '403':
++          description: Not an active member of this workspace
++        '404':
++          description: Workspace unavailable
++  /v1/merchants/{merchantId}/support/tickets/{ticketId}:
++    get:
++      operationId: getMerchantSupportTicket
++      summary: One ticket with the messages shared with the merchant
++      description: Internal staff notes are never returned. Status changes are returned without staff names.
++      security:
++      - merchantWebBasic: []
++      parameters:
++      - name: merchantId
++        in: path
++        required: true
++        schema:
++          type: string
++          format: uuid
++      - name: ticketId
++        in: path
++        required: true
++        schema: {type: string, format: uuid}
++      responses:
++        '200':
++          description: Ticket
++          content:
++            application/json:
++              schema:
++                type: object
++                properties:
++                  ticket:
++                    type: object
++                    properties:
++                      id: {type: string, format: uuid}
++                      topic: {type: string, enum: [PAYMENT, PAYOUT, REFUND, OTHER, TRANSFER, RECONCILIATION]}
++                      summary: {type: string}
++                      transactionReference: {type: string, nullable: true}
++                      status: {type: string, enum: [OPEN, IN_PROGRESS, RESOLVED]}
++                      openedBy: {type: string}
++                      openedAt: {type: string, format: date-time}
++                      updatedAt: {type: string, format: date-time}
++                      resolvedAt: {type: string, format: date-time, nullable: true}
++                      assigned: {type: boolean}
++                  messages:
++                    type: array
++                    items:
++                      type: object
++                      properties:
++                        id: {type: integer, format: int64}
++                        action: {type: string, enum: [OPENED, ASSIGNED, NOTE, RESOLVED, REOPENED]}
++                        occurredAt: {type: string, format: date-time}
++                        sender: {type: string, enum: [MERCHANT, WANAFPAY]}
++                        author: {type: string, nullable: true, description: Team member email for MERCHANT messages.}
++                        note: {type: string, nullable: true}
++        '401':
++          description: Sign-in required
++        '403':
++          description: Not an active member of this workspace
++        '404':
++          description: Workspace unavailable
++  /v1/merchants/{merchantId}/support/tickets/{ticketId}/messages:
++    post:
++      operationId: replyMerchantSupportTicket
++      summary: Add a message to a ticket
++      description: A message on a resolved ticket reopens it.
++      security:
++      - merchantWebBasic: []
++      parameters:
++      - name: merchantId
++        in: path
++        required: true
++        schema:
++          type: string
++          format: uuid
++      - name: ticketId
++        in: path
++        required: true
++        schema: {type: string, format: uuid}
++      - name: X-WanafPay-Web
++        in: header
++        required: true
++        schema:
++          type: string
++          enum: ['true']
++      requestBody:
++        required: true
++        content:
++          application/json:
++            schema:
++              type: object
++              required: [message]
++              properties:
++                message: {type: string, maxLength: 2000}
++      responses:
++        '200':
++          description: The ticket and its messages
++          content:
++            application/json:
++              schema:
++                type: object
++                properties:
++                  ticket:
++                    type: object
++                    properties:
++                      id: {type: string, format: uuid}
++                      topic: {type: string, enum: [PAYMENT, PAYOUT, REFUND, OTHER, TRANSFER, RECONCILIATION]}
++                      summary: {type: string}
++                      transactionReference: {type: string, nullable: true}
++                      status: {type: string, enum: [OPEN, IN_PROGRESS, RESOLVED]}
++                      openedBy: {type: string}
++                      openedAt: {type: string, format: date-time}
++                      updatedAt: {type: string, format: date-time}
++                      resolvedAt: {type: string, format: date-time, nullable: true}
++                      assigned: {type: boolean}
++                  messages:
++                    type: array
++                    items:
++                      type: object
++                      properties:
++                        id: {type: integer, format: int64}
++                        action: {type: string, enum: [OPENED, ASSIGNED, NOTE, RESOLVED, REOPENED]}
++                        occurredAt: {type: string, format: date-time}
++                        sender: {type: string, enum: [MERCHANT, WANAFPAY]}
++                        author: {type: string, nullable: true, description: Team member email for MERCHANT messages.}
++                        note: {type: string, nullable: true}
++        '400':
++          description: Invalid message
++        '401':
++          description: Sign-in required
++        '403':
++          description: Not an active member of this workspace
++        '404':
++          description: Workspace unavailable
+ components:
+   responses:
+     InternalError:
+@@ -6973,6 +7537,16 @@
+       scheme: bearer
+       bearerFormat: WanafPay sandbox key
+   schemas:
++    MerchantOverviewPeriod:
++      type: object
++      nullable: true
++      properties:
++        from: {type: string, format: date-time}
++        to: {type: string, format: date-time}
++        paymentCount: {type: integer, format: int64}
++        paymentsMinor: {type: integer, format: int64}
++        refundCount: {type: integer, format: int64}
++        refundsMinor: {type: integer, format: int64}
+     Market:
+       type: object
+       required:
