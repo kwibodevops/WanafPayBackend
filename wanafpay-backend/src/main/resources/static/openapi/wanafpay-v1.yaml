@@ -2635,7 +2635,7 @@ paths:
                   maxLength: 100
                 phone:
                   type: string
-                  example: '+255712345678'
+                  example: '+2556940218'
                 password:
                   type: string
                   format: password
@@ -9830,3 +9830,5 @@ components:
       - amountMinor
       - createdAt
       - readAt
+
+

@@ -40,6 +40,6 @@ export SPRING_DATASOURCE_USERNAME="$WANAFPAY_DB_USERNAME"
 export SPRING_DATASOURCE_PASSWORD="$WANAFPAY_DB_PASSWORD"
 
 exec java -jar target/wanafpay-backend-0.1.0-SNAPSHOT.jar \
-    --server.address=127.0.0.1 \
+    --server.address=0.0.0.0 \
     --server.port=8081 \
     --spring.profiles.active=local-auth,local-otp,local-onboarding,local-ledger
