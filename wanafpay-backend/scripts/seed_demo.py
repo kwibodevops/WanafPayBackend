@@ -239,6 +239,5 @@ def main():
     print("finance@example.test, support@example.test, cashier@example.test")
     print("Shared demo password: " + PASSWORD)
 
-
 if __name__ == "__main__":
     main()
