@@ -4610,9 +4610,27 @@ paths:
           format: uuid
       - name: search
         in: query
+        description: Matches order reference, request reference, payment ID or description.
         schema:
           type: string
           maxLength: 100
+      - name: from
+        in: query
+        description: First day to include, in the merchant's market time zone.
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        description: Last day to include, in the merchant's market time zone.
+        schema:
+          type: string
+          format: date
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [PAID, PARTIALLY_REFUNDED, REFUNDED]
       - name: offset
         in: query
         schema:
@@ -4662,8 +4680,29 @@ paths:
                         refundedMinor:
                           type: integer
                           format: int64
+                        requestKind:
+                          type: string
+                          enum: [CHECKOUT, STATIC_QR, DYNAMIC_QR, PAYMENT_LINK, INVOICE]
+                        description:
+                          type: string
+                        branchId:
+                          type: string
+                          format: uuid
+                          nullable: true
+                        customerPhone:
+                          type: string
+                          description: Masked, for example "+255 712 *** 481".
+                        customerCountry:
+                          type: string
+                        status:
+                          type: string
+                          enum: [PAID, PARTIALLY_REFUNDED, REFUNDED]
                   hasMore:
                     type: boolean
+                  total:
+                    type: integer
+                    format: int64
+                    description: Number of payments that match the filters.
         '400':
           description: Invalid query
         '401':
@@ -6941,6 +6980,531 @@ paths:
           enum:
           - 'true'
           default: 'true'
+  /v1/merchants/{merchantId}/overview:
+    get:
+      operationId: getMerchantOverview
+      summary: Dashboard overview for one merchant workspace
+      description: Balance, this month and last month totals, the last 14 days of payments,
+        pending settlements, live-access status and unread notifications. Money fields are null
+        when the member's role may not see them (balance and pendingSettlements need OWNER or FINANCE;
+        payment numbers need OWNER, FINANCE, SUPPORT or a CASHIER, who sees their own branch).
+        Days follow the market time zone.
+      security:
+      - merchantWebBasic: []
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Overview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  legalName: {type: string}
+                  currencyCode: {type: string}
+                  timeZone: {type: string}
+                  role: {type: string}
+                  kybStatus: {type: string, enum: [SUBMITTED, APPROVED, REJECTED]}
+                  liveAccessStatus: {type: string, enum: [NOT_REQUESTED, UNDER_REVIEW, APPROVED, DECLINED]}
+                  environment: {type: string, enum: [SANDBOX, LIVE]}
+                  balance:
+                    type: object
+                    nullable: true
+                    properties:
+                      currencyCode: {type: string}
+                      postedMinor: {type: number}
+                      reservedMinor: {type: number}
+                      availableMinor: {type: number}
+                  pendingSettlements:
+                    type: object
+                    nullable: true
+                    properties:
+                      count: {type: integer, format: int64}
+                      amountMinor: {type: integer, format: int64}
+                  thisMonth: {$ref: '#/components/schemas/MerchantOverviewPeriod'}
+                  lastMonth: {$ref: '#/components/schemas/MerchantOverviewPeriod'}
+                  daily:
+                    type: array
+                    nullable: true
+                    items:
+                      type: object
+                      properties:
+                        date: {type: string, format: date}
+                        paymentCount: {type: integer, format: int64}
+                        paymentsMinor: {type: integer, format: int64}
+                  unreadNotifications: {type: integer, format: int64}
+        '401':
+          description: Sign-in required
+        '403':
+          description: Not an active member of this workspace
+        '404':
+          description: Workspace unavailable
+  /v1/merchants/{merchantId}/fx-rates:
+    get:
+      operationId: getMerchantFxRates
+      summary: Current TZS and AED exchange rates (read only)
+      description: The rates the FX desk uses. source is SIMULATOR until a live rate provider is connected.
+        rate is the number of target units for one source unit; feeBps is the fee in basis points.
+      security:
+      - merchantWebBasic: []
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Rates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  source: {type: string}
+                  asOf: {type: string, format: date-time}
+                  rates:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sourceCurrency: {type: string}
+                        targetCurrency: {type: string}
+                        rate: {type: number}
+                        feeBps: {type: integer}
+        '401':
+          description: Sign-in required
+        '403':
+          description: Not an active member of this workspace
+        '404':
+          description: Workspace unavailable
+        '503':
+          description: Exchange rate settings are invalid
+  /v1/merchants/{merchantId}/notifications:
+    get:
+      operationId: listMerchantNotifications
+      summary: Notifications for the signed-in team member
+      description: Newest first, 20 per page. Each member sees the notifications their role allows,
+        and read state is kept per member.
+      security:
+      - merchantWebBasic: []
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: unreadOnly
+        in: query
+        schema: {type: boolean, default: false}
+      - name: offset
+        in: query
+        schema: {type: integer, minimum: 0, maximum: 100000, default: 0}
+      responses:
+        '200':
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        eventType:
+                          type: string
+                          enum: [PAYMENT_RECEIVED, REFUND_SENT, SETTLEMENT_CONFIRMED, SETTLEMENT_FAILED,
+                            KYB_APPROVED, KYB_REJECTED, LIVE_ACCESS_APPROVED, LIVE_ACCESS_DECLINED,
+                            SUPPORT_REPLY, SUPPORT_RESOLVED]
+                        subjectRef:
+                          type: string
+                          description: Payment, refund or settlement ID. For SUPPORT_* it is "ticketId:eventId".
+                        currencyCode: {type: string, nullable: true}
+                        amountMinor: {type: integer, format: int64, nullable: true}
+                        createdAt: {type: string, format: date-time}
+                        read: {type: boolean}
+                  hasMore: {type: boolean}
+                  unreadCount: {type: integer, format: int64}
+        '401':
+          description: Sign-in required
+        '403':
+          description: Not an active member of this workspace
+        '404':
+          description: Workspace unavailable
+  /v1/merchants/{merchantId}/notifications/{notificationId}/read:
+    post:
+      operationId: readMerchantNotification
+      summary: Mark one notification as read for the signed-in member
+      security:
+      - merchantWebBasic: []
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: notificationId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-WanafPay-Web
+        in: header
+        required: true
+        schema:
+          type: string
+          enum: ['true']
+      responses:
+        '200':
+          description: The first page of notifications after the change
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        eventType:
+                          type: string
+                          enum: [PAYMENT_RECEIVED, REFUND_SENT, SETTLEMENT_CONFIRMED, SETTLEMENT_FAILED,
+                            KYB_APPROVED, KYB_REJECTED, LIVE_ACCESS_APPROVED, LIVE_ACCESS_DECLINED,
+                            SUPPORT_REPLY, SUPPORT_RESOLVED]
+                        subjectRef:
+                          type: string
+                          description: Payment, refund or settlement ID. For SUPPORT_* it is "ticketId:eventId".
+                        currencyCode: {type: string, nullable: true}
+                        amountMinor: {type: integer, format: int64, nullable: true}
+                        createdAt: {type: string, format: date-time}
+                        read: {type: boolean}
+                  hasMore: {type: boolean}
+                  unreadCount: {type: integer, format: int64}
+        '401':
+          description: Sign-in required
+        '403':
+          description: Not an active member of this workspace
+        '404':
+          description: Workspace unavailable
+  /v1/merchants/{merchantId}/notifications/read-all:
+    post:
+      operationId: readAllMerchantNotifications
+      summary: Mark every visible notification as read for the signed-in member
+      security:
+      - merchantWebBasic: []
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Web
+        in: header
+        required: true
+        schema:
+          type: string
+          enum: ['true']
+      responses:
+        '200':
+          description: The first page of notifications after the change
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        eventType:
+                          type: string
+                          enum: [PAYMENT_RECEIVED, REFUND_SENT, SETTLEMENT_CONFIRMED, SETTLEMENT_FAILED,
+                            KYB_APPROVED, KYB_REJECTED, LIVE_ACCESS_APPROVED, LIVE_ACCESS_DECLINED,
+                            SUPPORT_REPLY, SUPPORT_RESOLVED]
+                        subjectRef:
+                          type: string
+                          description: Payment, refund or settlement ID. For SUPPORT_* it is "ticketId:eventId".
+                        currencyCode: {type: string, nullable: true}
+                        amountMinor: {type: integer, format: int64, nullable: true}
+                        createdAt: {type: string, format: date-time}
+                        read: {type: boolean}
+                  hasMore: {type: boolean}
+                  unreadCount: {type: integer, format: int64}
+        '401':
+          description: Sign-in required
+        '403':
+          description: Not an active member of this workspace
+        '404':
+          description: Workspace unavailable
+  /v1/merchants/{merchantId}/support/tickets:
+    get:
+      operationId: listMerchantSupportTickets
+      summary: Support tickets of this business
+      description: OWNER, FINANCE and SUPPORT see every ticket of the business; other roles see the ones they opened.
+      security:
+      - merchantWebBasic: []
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        schema: {type: string, enum: [OPEN, IN_PROGRESS, RESOLVED]}
+      - name: offset
+        in: query
+        schema: {type: integer, minimum: 0, maximum: 100000, default: 0}
+      responses:
+        '200':
+          description: Up to 20 tickets, most recently updated first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        topic: {type: string, enum: [PAYMENT, PAYOUT, REFUND, OTHER, TRANSFER, RECONCILIATION]}
+                        summary: {type: string}
+                        transactionReference: {type: string, nullable: true}
+                        status: {type: string, enum: [OPEN, IN_PROGRESS, RESOLVED]}
+                        openedBy: {type: string}
+                        openedAt: {type: string, format: date-time}
+                        updatedAt: {type: string, format: date-time}
+                        resolvedAt: {type: string, format: date-time, nullable: true}
+                        assigned: {type: boolean}
+                  hasMore: {type: boolean}
+        '401':
+          description: Sign-in required
+        '403':
+          description: Not an active member of this workspace
+        '404':
+          description: Workspace unavailable
+    post:
+      operationId: openMerchantSupportTicket
+      summary: Open a support ticket
+      description: The ticket joins the WanafPay support queue with origin MERCHANT. A business can have
+        up to 20 unresolved tickets.
+      security:
+      - merchantWebBasic: []
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-WanafPay-Web
+        in: header
+        required: true
+        schema:
+          type: string
+          enum: ['true']
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [topic, summary, message]
+              properties:
+                topic: {type: string, enum: [PAYMENT, PAYOUT, REFUND, OTHER]}
+                summary: {type: string, maxLength: 180}
+                transactionReference: {type: string, maxLength: 150}
+                message: {type: string, maxLength: 2000}
+      responses:
+        '200':
+          description: The new ticket and its messages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ticket:
+                    type: object
+                    properties:
+                      id: {type: string, format: uuid}
+                      topic: {type: string, enum: [PAYMENT, PAYOUT, REFUND, OTHER, TRANSFER, RECONCILIATION]}
+                      summary: {type: string}
+                      transactionReference: {type: string, nullable: true}
+                      status: {type: string, enum: [OPEN, IN_PROGRESS, RESOLVED]}
+                      openedBy: {type: string}
+                      openedAt: {type: string, format: date-time}
+                      updatedAt: {type: string, format: date-time}
+                      resolvedAt: {type: string, format: date-time, nullable: true}
+                      assigned: {type: boolean}
+                  messages:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: integer, format: int64}
+                        action: {type: string, enum: [OPENED, ASSIGNED, NOTE, RESOLVED, REOPENED]}
+                        occurredAt: {type: string, format: date-time}
+                        sender: {type: string, enum: [MERCHANT, WANAFPAY]}
+                        author: {type: string, nullable: true, description: Team member email for MERCHANT messages.}
+                        note: {type: string, nullable: true}
+        '400':
+          description: Invalid ticket
+        '409':
+          description: Too many unresolved tickets
+        '401':
+          description: Sign-in required
+        '403':
+          description: Not an active member of this workspace
+        '404':
+          description: Workspace unavailable
+  /v1/merchants/{merchantId}/support/tickets/{ticketId}:
+    get:
+      operationId: getMerchantSupportTicket
+      summary: One ticket with the messages shared with the merchant
+      description: Internal staff notes are never returned. Status changes are returned without staff names.
+      security:
+      - merchantWebBasic: []
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: ticketId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Ticket
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ticket:
+                    type: object
+                    properties:
+                      id: {type: string, format: uuid}
+                      topic: {type: string, enum: [PAYMENT, PAYOUT, REFUND, OTHER, TRANSFER, RECONCILIATION]}
+                      summary: {type: string}
+                      transactionReference: {type: string, nullable: true}
+                      status: {type: string, enum: [OPEN, IN_PROGRESS, RESOLVED]}
+                      openedBy: {type: string}
+                      openedAt: {type: string, format: date-time}
+                      updatedAt: {type: string, format: date-time}
+                      resolvedAt: {type: string, format: date-time, nullable: true}
+                      assigned: {type: boolean}
+                  messages:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: integer, format: int64}
+                        action: {type: string, enum: [OPENED, ASSIGNED, NOTE, RESOLVED, REOPENED]}
+                        occurredAt: {type: string, format: date-time}
+                        sender: {type: string, enum: [MERCHANT, WANAFPAY]}
+                        author: {type: string, nullable: true, description: Team member email for MERCHANT messages.}
+                        note: {type: string, nullable: true}
+        '401':
+          description: Sign-in required
+        '403':
+          description: Not an active member of this workspace
+        '404':
+          description: Workspace unavailable
+  /v1/merchants/{merchantId}/support/tickets/{ticketId}/messages:
+    post:
+      operationId: replyMerchantSupportTicket
+      summary: Add a message to a ticket
+      description: A message on a resolved ticket reopens it.
+      security:
+      - merchantWebBasic: []
+      parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: ticketId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-WanafPay-Web
+        in: header
+        required: true
+        schema:
+          type: string
+          enum: ['true']
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: {type: string, maxLength: 2000}
+      responses:
+        '200':
+          description: The ticket and its messages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ticket:
+                    type: object
+                    properties:
+                      id: {type: string, format: uuid}
+                      topic: {type: string, enum: [PAYMENT, PAYOUT, REFUND, OTHER, TRANSFER, RECONCILIATION]}
+                      summary: {type: string}
+                      transactionReference: {type: string, nullable: true}
+                      status: {type: string, enum: [OPEN, IN_PROGRESS, RESOLVED]}
+                      openedBy: {type: string}
+                      openedAt: {type: string, format: date-time}
+                      updatedAt: {type: string, format: date-time}
+                      resolvedAt: {type: string, format: date-time, nullable: true}
+                      assigned: {type: boolean}
+                  messages:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: integer, format: int64}
+                        action: {type: string, enum: [OPENED, ASSIGNED, NOTE, RESOLVED, REOPENED]}
+                        occurredAt: {type: string, format: date-time}
+                        sender: {type: string, enum: [MERCHANT, WANAFPAY]}
+                        author: {type: string, nullable: true, description: Team member email for MERCHANT messages.}
+                        note: {type: string, nullable: true}
+        '400':
+          description: Invalid message
+        '401':
+          description: Sign-in required
+        '403':
+          description: Not an active member of this workspace
+        '404':
+          description: Workspace unavailable
 components:
   responses:
     InternalError:
@@ -6973,6 +7537,16 @@ components:
       scheme: bearer
       bearerFormat: WanafPay sandbox key
   schemas:
+    MerchantOverviewPeriod:
+      type: object
+      nullable: true
+      properties:
+        from: {type: string, format: date-time}
+        to: {type: string, format: date-time}
+        paymentCount: {type: integer, format: int64}
+        paymentsMinor: {type: integer, format: int64}
+        refundCount: {type: integer, format: int64}
+        refundsMinor: {type: integer, format: int64}
     Market:
       type: object
       required:
