@@ -7636,9 +7636,6 @@ components:
         expiresInSeconds:
           type: integer
           example: 300
-        testOtp:
-          type: string
-          description: Present only under the loopback-only local OTP simulator.
     VerifiedCustomer:
       type: object
       required:
