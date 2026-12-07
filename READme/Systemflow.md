@@ -5,7 +5,6 @@
 | **UAE wallet partner** | Issues and holds customers’ AED wallets. It executes the UAE side of transfers and supports the planned local funding and withdrawal flows. |
 | **FX desk and TerraPay** | The FX desk provides the exchange-rate quote. The two wallet partners are intended to transfer directly, with TerraPay as the proposed backup route. |
 
-
 | Part | Technology | What it handles |
 |---|---|---|
 | **Core backend** | **Java + Spring Boot** | Wallet operations, payment routing, FX quotes, fees, reconciliation, and integrations with Selcom, the UAE partner and future banks. |
