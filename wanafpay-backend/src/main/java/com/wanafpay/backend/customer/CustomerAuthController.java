@@ -2,7 +2,6 @@ package com.wanafpay.backend.customer;
 
 import java.util.UUID;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -54,8 +53,7 @@ public class CustomerAuthController {
     public record Recovery(String phone) {}
     public record Verification(UUID challengeId, String otp, String pin) {}
 
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record ChallengeResponse(UUID challengeId, int expiresInSeconds, String testOtp) {}
+    public record ChallengeResponse(UUID challengeId, int expiresInSeconds) {}
 
     public record AccountResponse(UUID customerId, String status) {}
 }
