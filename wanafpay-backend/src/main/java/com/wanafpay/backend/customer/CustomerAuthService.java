@@ -79,7 +79,7 @@ public class CustomerAuthService {
             }
             return issued;
         });
-        return deliver(phone, Purpose.REGISTRATION, challenge);
+        return deliver(phone, challenge);
     }
 
     public ChallengeResponse recover(String phone) {
@@ -90,7 +90,7 @@ public class CustomerAuthService {
             return customer == null || customer.verifiedAt() == null
                     ? null : issue(customer.id(), Purpose.RECOVERY, secret);
         });
-        return deliver(phone, Purpose.RECOVERY, challenge);
+        return deliver(phone, challenge);
     }
 
     public UUID complete(UUID challengeId, String otp, String pin, Purpose purpose) {
@@ -205,12 +205,12 @@ public class CustomerAuthService {
         return new DeliveryChallenge(id, otp);
     }
 
-    private ChallengeResponse deliver(String phone, Purpose purpose, DeliveryChallenge challenge) {
+    private ChallengeResponse deliver(String phone, DeliveryChallenge challenge) {
         if (challenge == null) {
-            return new ChallengeResponse(UUID.randomUUID(), OTP_TTL_SECONDS, null);
+            return new ChallengeResponse(UUID.randomUUID(), OTP_TTL_SECONDS);
         }
-        String testOtp = delivery.send(phone, purpose, challenge.id(), challenge.otp());
-        return new ChallengeResponse(challenge.id(), OTP_TTL_SECONDS, testOtp);
+        delivery.send(phone, challenge.id(), challenge.otp());
+        return new ChallengeResponse(challenge.id(), OTP_TTL_SECONDS);
     }
 
     private byte[] otpSecret() {
