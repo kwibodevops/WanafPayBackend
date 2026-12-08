@@ -1,7 +1,7 @@
 package com.wanafpay.backend.customer;
 
 import java.util.UUID;
-
+import org.springframework.web.ErrorResponseException;
 import com.wanafpay.backend.messaging.AfricasTalkingSms;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,8 +34,8 @@ public class CustomerOtpDelivery {
         }
     }
 
-    private static ResponseStatusException unavailable() {
-        return CustomerAuthService.problem(HttpStatus.SERVICE_UNAVAILABLE,
-                "CUSTOMER_AUTH_UNAVAILABLE", "Customer verification is temporarily unavailable.");
-    }
+    private static ErrorResponseException unavailable() {
+    return CustomerAuthService.problem(HttpStatus.SERVICE_UNAVAILABLE,
+            "CUSTOMER_AUTH_UNAVAILABLE", "Customer verification is temporarily unavailable.");
+}
 }
