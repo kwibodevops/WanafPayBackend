@@ -14,8 +14,8 @@ from uuid import uuid4
 
 from verify_b3_concurrency import Simulator, TestFailure, require
 
-DB = "wanafpay_demo"
-URL = "http://127.0.0.1:8081"
+DB = "wanafpay"
+URL = "https://api.wanafpay.com"
 PASSWORD = "WanafPay-Demo-2026!"
 OWNER = {"TZ": "owner.tz@example.test", "AE": "owner.ae@example.test"}
 
