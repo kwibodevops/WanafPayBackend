@@ -3,7 +3,6 @@
 ```
 nano ~/update-wanafpay.sh
 ```
-
 ```
 #!/bin/bash
 
